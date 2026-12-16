@@ -12,8 +12,11 @@ import type {
   TelemetryData,
 } from '@/lib/chess-types';
 import { CURRICULUM_PUZZLES } from '@/lib/curriculum';
-import { LEARN_STAGES } from '@/lib/learn-curriculum';
-import type { LearnStage } from '@/lib/learn-engine';
+import {
+  ALL_ACADEMY_LESSONS,
+  getNextAcademyLesson,
+  type AcademyLesson,
+} from '@/src/data/curriculum';
 import { soundEngine } from '@/lib/sound-effects';
 import { voiceCoach } from '@/lib/voice-coach';
 import {
@@ -38,7 +41,7 @@ import {
 import { TopHud } from './TopHud';
 import { BottomNav } from './BottomNav';
 import { LearnMap } from './LearnMap';
-import { LearnLessonScreen } from './LearnLessonScreen';
+import { AcademyLessonScreen } from './AcademyLessonScreen';
 import { PiecePlaygroundModal } from './PiecePlaygroundModal';
 import { AdventureMap } from './AdventureMap';
 import { PuzzleArena } from './PuzzleArena';
@@ -49,10 +52,9 @@ import { ParentDashboard } from './ParentDashboard';
 export const ChessAdventureApp: React.FC = () => {
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('learn');
-  const [activeLearnStage, setActiveLearnStage] = useState<LearnStage | null>(null);
+  const [activeAcademyLesson, setActiveAcademyLesson] = useState<AcademyLesson | null>(null);
   const [activePuzzle, setActivePuzzle] = useState<PuzzleLevel | null>(null);
   const [showPlayground, setShowPlayground] = useState(false);
-  const [autostartSkipIntro, setAutostartSkipIntro] = useState(false);
   const [todayDateStr, setTodayDateStr] = useState('');
 
   const [progress, setProgress] = useState<PlayerProgress>(createInitialProgress);
@@ -73,8 +75,7 @@ export const ChessAdventureApp: React.FC = () => {
 
       const params = new URLSearchParams(window.location.search);
       if (params.get('autostart') === '1') {
-        setAutostartSkipIntro(true);
-        setActiveLearnStage(LEARN_STAGES[0]);
+        setActiveAcademyLesson(ALL_ACADEMY_LESSONS[0]);
       }
       setHydrated(true);
     });
@@ -102,13 +103,13 @@ export const ChessAdventureApp: React.FC = () => {
     if (typeof document !== 'undefined') {
       document.body.dataset.state = showPlayground
         ? 'playground'
-        : activeLearnStage
+        : activeAcademyLesson
         ? 'learning'
         : activePuzzle
         ? 'playing'
         : activeTab;
     }
-  }, [activeTab, activePuzzle, activeLearnStage, showPlayground]);
+  }, [activeTab, activePuzzle, activeAcademyLesson, showPlayground]);
 
   const totalStars = useMemo(() => getTotalStars(progress), [progress]);
   const dailyLessonsToday = useMemo(
@@ -120,9 +121,8 @@ export const ChessAdventureApp: React.FC = () => {
     soundEngine.playSelect();
     voiceCoach.stop();
     setShowPlayground(false);
-    setAutostartSkipIntro(false);
     setActivePuzzle(null);
-    setActiveLearnStage(null);
+    setActiveAcademyLesson(null);
     setActiveTab(tab);
   };
 
@@ -139,17 +139,22 @@ export const ChessAdventureApp: React.FC = () => {
     setSettings((prev) => ({ ...prev, ...partial }));
   };
 
-  const handleLearnStageCompleted = useCallback(
-    (stage: LearnStage, starsEarned: number, gemsEarned: number, movesUsed: number) => {
+  const handleAcademyLessonCompleted = useCallback(
+    (lesson: AcademyLesson, starsEarned: number, gemsEarned: number, mistakes: number) => {
       setProgress((prev) => {
-        const existing = prev.learnLevels[stage.id];
+        const existing = prev.learnLevels[lesson.id];
         const prevStars = existing?.stars ?? 0;
         const bestStars = Math.max(prevStars, starsEarned);
-        const bestAttempts = existing ? Math.min(existing.bestAttempts, movesUsed) : movesUsed;
+        const attemptsScore = mistakes + 1;
+        const bestAttempts = existing
+          ? Math.min(existing.bestAttempts, attemptsScore)
+          : attemptsScore;
         const gemGain = existing?.completed ? Math.max(2, Math.floor(gemsEarned / 2)) : gemsEarned;
         const nextBadges =
-          stage.stageNumber === 7 && !prev.masteryBadges.includes(stage.piece)
-            ? [...prev.masteryBadges, stage.piece]
+          lesson.rankId === 1 &&
+          lesson.focusPiece &&
+          !prev.masteryBadges.includes(lesson.focusPiece)
+            ? [...prev.masteryBadges, lesson.focusPiece]
             : prev.masteryBadges;
         const dailyUpdate = recordDailyLessonProgress(prev);
 
@@ -160,7 +165,7 @@ export const ChessAdventureApp: React.FC = () => {
           masteryBadges: nextBadges,
           learnLevels: {
             ...prev.learnLevels,
-            [stage.id]: {
+            [lesson.id]: {
               completed: true,
               stars: bestStars,
               bestAttempts,
@@ -279,21 +284,19 @@ export const ChessAdventureApp: React.FC = () => {
     setSettings(fresh.settings);
     setTelemetry(fresh.telemetry);
     setActivePuzzle(null);
-    setActiveLearnStage(null);
+    setActiveAcademyLesson(null);
     setShowPlayground(false);
     soundEngine.setEnabled(fresh.settings.soundEnabled);
     voiceCoach.setEnabled(fresh.settings.voiceCoachEnabled);
   };
 
-  const activeLearnIndex = activeLearnStage
-    ? LEARN_STAGES.findIndex((s) => s.id === activeLearnStage.id)
-    : -1;
-  const hasNextLearnStage =
-    activeLearnIndex >= 0 && activeLearnIndex < LEARN_STAGES.length - 1;
+  const nextAcademyLesson = activeAcademyLesson
+    ? getNextAcademyLesson(activeAcademyLesson.id)
+    : null;
 
-  const handleNextLearnStage = () => {
-    if (!hasNextLearnStage) return;
-    setActiveLearnStage(LEARN_STAGES[activeLearnIndex + 1]);
+  const handleNextAcademyLesson = () => {
+    if (!nextAcademyLesson) return;
+    setActiveAcademyLesson(nextAcademyLesson);
   };
 
   const activePuzzleIndex = activePuzzle
@@ -310,42 +313,38 @@ export const ChessAdventureApp: React.FC = () => {
     <div className="min-h-[100dvh] flex flex-col">
       <TopHud
         totalStars={totalStars}
+        maxStars={216}
         gems={progress.gems}
         soundEnabled={settings.soundEnabled}
         onToggleSound={handleToggleSound}
       />
 
       <main className="flex-1">
-        {activeTab === 'learn' && activeLearnStage && (
-          <LearnLessonScreen
-            key={activeLearnStage.id}
-            stage={activeLearnStage}
-            hasNextStage={hasNextLearnStage}
+        {activeTab === 'learn' && activeAcademyLesson && (
+          <AcademyLessonScreen
+            key={activeAcademyLesson.id}
+            lesson={activeAcademyLesson}
+            hasNextLesson={Boolean(nextAcademyLesson)}
             showCoordinates={settings.showCoordinates}
+            visionHelperEnabled={settings.visionHelperEnabled}
             voiceCoachEnabled={settings.voiceCoachEnabled}
-            skipStoryIntro={autostartSkipIntro}
-            onStageCompleted={handleLearnStageCompleted}
-            onNextStage={() => {
-              setAutostartSkipIntro(false);
-              handleNextLearnStage();
-            }}
+            onLessonCompleted={handleAcademyLessonCompleted}
+            onNextLesson={handleNextAcademyLesson}
             onBackToMap={() => {
               voiceCoach.stop();
-              setAutostartSkipIntro(false);
-              setActiveLearnStage(null);
+              setActiveAcademyLesson(null);
             }}
           />
         )}
 
-        {activeTab === 'learn' && !activeLearnStage && (
+        {activeTab === 'learn' && !activeAcademyLesson && (
           <LearnMap
             progress={progress}
             unlockAllLevels={settings.unlockAllLevels}
             dailyLessonsToday={dailyLessonsToday}
-            onSelectStage={(s) => {
+            onSelectLesson={(l) => {
               soundEngine.playSelect();
-              setAutostartSkipIntro(false);
-              setActiveLearnStage(s);
+              setActiveAcademyLesson(l);
             }}
             onOpenPlayground={() => {
               soundEngine.playSelect();

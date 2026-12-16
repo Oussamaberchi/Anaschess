@@ -20,6 +20,14 @@ export interface ChessBoardProps {
   showLegalDots?: boolean;
   blunderTargetSquare?: Square | null;
   blunderAttackerSquares?: Square[];
+  /** Teal target goal squares for Academy reach/capture drills */
+  goalSquares?: Square[];
+  /** Red danger squares guarded by enemy pieces (e.g. King safety drills) */
+  dangerSquares?: Square[];
+  /** Brief amber/sky highlight when showing a legal-but-suboptimal move before snap-back */
+  suboptimalSquare?: Square | null;
+  /** Red attack arrow from a defending enemy piece to an unsafe target square */
+  attackArrow?: { from: Square; to: Square } | null;
   onMoveAttempt: (from: Square, to: Square) => void;
   onPieceSelect?: (square: Square) => void;
   onIllegalCheckClick?: () => void;
@@ -38,6 +46,10 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   showLegalDots = true,
   blunderTargetSquare = null,
   blunderAttackerSquares = [],
+  goalSquares = [],
+  dangerSquares = [],
+  suboptimalSquare = null,
+  attackArrow = null,
   onMoveAttempt,
   onPieceSelect,
   onIllegalCheckClick,
@@ -186,14 +198,26 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const isBlunderTarget = blunderTargetSquare === sq;
             const isBlunderAttacker = blunderAttackerSquares.includes(sq);
             const isShaking = shakingSquare === sq;
+            const isGoalSquare = goalSquares.includes(sq);
+            const isDangerSquare = dangerSquares.includes(sq);
+            const isSuboptimalSquare = suboptimalSquare === sq;
 
             // Classic high-contrast tournament chess palette (#EEEED2 / #769656 / #F6F669)
             let squareBg = isLight ? 'bg-[#EEEED2]' : 'bg-[#769656]';
             if (isLastMove) {
               squareBg = isLight ? 'bg-[#F6F669]/80' : 'bg-[#BACA44]';
             }
+            if (isDangerSquare && !isSelected) {
+              squareBg = isLight ? 'bg-rose-200/95' : 'bg-rose-500/80';
+            }
+            if (isGoalSquare && !isSelected) {
+              squareBg = isLight ? 'bg-teal-200/95' : 'bg-teal-600/90';
+            }
             if (isSelected) {
               squareBg = 'bg-[#F6F669]';
+            }
+            if (isSuboptimalSquare) {
+              squareBg = 'bg-amber-300';
             }
             if (isKingInCheck) {
               squareBg = 'bg-rose-500';
@@ -255,9 +279,32 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   />
                 )}
 
+                {/* Red Danger Square Warning Overlay (guarded by enemy pieces) */}
+                {isDangerSquare && (
+                  <span
+                    data-danger-square="true"
+                    className="absolute inset-0.5 rounded-lg border-2 border-rose-600/90 bg-rose-500/20 pointer-events-none z-10 flex items-start justify-end p-0.5"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-700 fill-rose-100 drop-shadow" />
+                  </span>
+                )}
+
+                {/* Teal Goal Square Highlight Ring (Academy drills) */}
+                {isGoalSquare && (
+                  <span
+                    data-goal-square="true"
+                    className="absolute inset-0.5 rounded-lg border-[3px] border-teal-500 bg-teal-400/20 pointer-events-none z-10 flex items-center justify-center"
+                  >
+                    {!piece && (
+                      <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border-[3px] border-teal-700/80 bg-teal-300/60" />
+                    )}
+                  </span>
+                )}
+
                 {/* Legal move indicator */}
                 {showLegalDots && isLegalTarget && !showShieldWarning && (
                   <span
+                    data-legal-dot="true"
                     className={`pointer-events-none z-10 ${
                       piece
                         ? 'absolute inset-0.5 rounded-full border-4 border-emerald-500/85'
@@ -306,6 +353,66 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           })
         )}
       </div>
+
+      {/* Red Attack Arrow Overlay (shows defending enemy piece striking a guarded capture) */}
+      {attackArrow && (() => {
+        const fromCol = FILES.indexOf(attackArrow.from[0] as (typeof FILES)[number]);
+        const fromRow = RANKS.indexOf(attackArrow.from[1] as (typeof RANKS)[number]);
+        const toCol = FILES.indexOf(attackArrow.to[0] as (typeof FILES)[number]);
+        const toRow = RANKS.indexOf(attackArrow.to[1] as (typeof RANKS)[number]);
+        if (fromCol < 0 || fromRow < 0 || toCol < 0 || toRow < 0) return null;
+
+        const x1 = (fromCol + 0.5) * 100;
+        const y1 = (fromRow + 0.5) * 100;
+        const x2 = (toCol + 0.5) * 100;
+        const y2 = (toRow + 0.5) * 100;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        const startX = x1 + ux * 18;
+        const startY = y1 + uy * 18;
+        const tipX = x2 - ux * 10;
+        const tipY = y2 - uy * 10;
+        const shaftEndX = tipX - ux * 28;
+        const shaftEndY = tipY - uy * 28;
+        const px = -uy;
+        const py = ux;
+        const headLeftX = shaftEndX + px * 22;
+        const headLeftY = shaftEndY + py * 22;
+        const headRightX = shaftEndX - px * 22;
+        const headRightY = shaftEndY - py * 22;
+
+        return (
+          <svg
+            data-testid="red-attack-arrow"
+            data-from={attackArrow.from}
+            data-to={attackArrow.to}
+            viewBox="0 0 800 800"
+            className="absolute inset-1.5 sm:inset-2.5 w-[calc(100%-0.75rem)] sm:w-[calc(100%-1.25rem)] h-[calc(100%-0.75rem)] sm:h-[calc(100%-1.25rem)] pointer-events-none z-30"
+          >
+            <line
+              x1={startX}
+              y1={startY}
+              x2={shaftEndX}
+              y2={shaftEndY}
+              stroke="#DC2626"
+              strokeWidth="22"
+              strokeLinecap="round"
+              opacity="0.92"
+            />
+            <polygon
+              points={`${tipX},${tipY} ${headLeftX},${headLeftY} ${headRightX},${headRightY}`}
+              fill="#DC2626"
+              stroke="#FEF2F2"
+              strokeWidth="4"
+              strokeLinejoin="round"
+              opacity="0.96"
+            />
+          </svg>
+        );
+      })()}
     </div>
   );
 };

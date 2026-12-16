@@ -2,48 +2,62 @@
 
 import React, { useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Award, Check, Crown, Lock, Play, Sparkles, Star } from 'lucide-react';
+import {
+  Award,
+  Castle,
+  Check,
+  Crown,
+  Infinity as InfinityIcon,
+  Lock,
+  Play,
+  Sparkles,
+  Star,
+} from 'lucide-react';
 import type { PlayerProgress } from '@/lib/chess-types';
-import { LEARN_CHAPTERS, LEARN_STAGES, getLearnStagesByPiece } from '@/lib/learn-curriculum';
-import type { LearnStage } from '@/lib/learn-engine';
+import {
+  ACADEMY_RANKS,
+  ALL_ACADEMY_LESSONS,
+  type AcademyLesson,
+} from '@/src/data/curriculum';
+import { getRankCompletedCount, isAcademyLessonUnlocked } from '@/lib/academy-evaluator';
 import { PIECE_ORDER, PIECE_STORIES } from '@/lib/piece-stories';
-import { isLearnStageUnlocked } from '@/lib/telemetry';
 import { ChessPieceSvg } from './ChessPieces';
 
 interface LearnMapProps {
   progress: PlayerProgress;
   unlockAllLevels: boolean;
   dailyLessonsToday: number;
-  onSelectStage: (stage: LearnStage) => void;
+  onSelectLesson: (lesson: AcademyLesson) => void;
   onOpenPlayground: () => void;
 }
 
 const WINDING_OFFSETS = [
   'translate-x-0',
-  '-translate-x-8 sm:-translate-x-14',
-  '-translate-x-12 sm:-translate-x-20',
+  '-translate-x-10 sm:-translate-x-20',
+  '-translate-x-14 sm:-translate-x-28',
   'translate-x-0',
-  'translate-x-8 sm:translate-x-14',
-  'translate-x-12 sm:translate-x-20',
-  'translate-x-0',
+  'translate-x-10 sm:translate-x-20',
+  'translate-x-14 sm:translate-x-28',
 ];
 
 export const LearnMap: React.FC<LearnMapProps> = ({
   progress,
   unlockAllLevels,
   dailyLessonsToday,
-  onSelectStage,
+  onSelectLesson,
   onOpenPlayground,
 }) => {
-  const nextRecommendedStage = useMemo(() => {
-    const next = LEARN_STAGES.find(
-      (s) => !progress.learnLevels[s.id]?.completed && isLearnStageUnlocked(s, progress, unlockAllLevels)
+  const nextRecommendedLesson = useMemo(() => {
+    const next = ALL_ACADEMY_LESSONS.find(
+      (l) =>
+        !progress.learnLevels[l.id]?.completed &&
+        isAcademyLessonUnlocked(l, progress, unlockAllLevels)
     );
-    return next ?? LEARN_STAGES[0];
+    return next ?? ALL_ACADEMY_LESSONS[0];
   }, [progress, unlockAllLevels]);
 
   const completedTotal = useMemo(
-    () => LEARN_STAGES.filter((s) => progress.learnLevels[s.id]?.completed).length,
+    () => ALL_ACADEMY_LESSONS.filter((l) => progress.learnLevels[l.id]?.completed).length,
     [progress.learnLevels]
   );
 
@@ -51,25 +65,29 @@ export const LearnMap: React.FC<LearnMapProps> = ({
 
   return (
     <div
-      className="min-h-[calc(100dvh-7.5rem)] pb-24 pt-4 px-3 sm:px-6"
+      data-testid="academy-vertical-map"
+      className="min-h-[calc(100dvh-7.5rem)] pb-28 pt-4 px-3 sm:px-6"
       style={{
-        backgroundColor: '#ECFDF5',
+        backgroundColor: '#E8FAEE',
         backgroundImage:
-          'radial-gradient(rgba(16, 185, 129, 0.12) 1.5px, transparent 1.5px)',
-        backgroundSize: '28px 28px',
+          'radial-gradient(rgba(16, 185, 129, 0.16) 1.5px, transparent 1.5px), linear-gradient(180deg, #E8FAEE 0%, #DCFCE7 55%, #D1FAE5 100%)',
+        backgroundSize: '26px 26px, 100% 100%',
       }}
     >
       <div className="max-w-4xl mx-auto space-y-5">
         {/* Hero Callout Card */}
-        <div className="rounded-3xl bg-white border-2 border-emerald-300 shadow-md p-4 sm:p-6 flex flex-col lg:flex-row items-center justify-between gap-4">
+        <div className="rounded-3xl bg-white/95 border-2 border-emerald-300 shadow-md p-4 sm:p-6 flex flex-col lg:flex-row items-center justify-between gap-4">
           <div className="text-center lg:text-right space-y-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-emerald-950 text-balance">
-              رحلة إتقان القطع الست
+              أكاديمية مملكة الشطرنج
             </h1>
             <p className="text-sm sm:text-base font-medium text-emerald-800">
-              تعلّم أسرار كل قطعة عبر 7 مراحل متدرجة من الاستكشاف حتى وسام الإتقان{' '}
-              <span dir="ltr" className="inline-block font-extrabold text-emerald-950 whitespace-nowrap">
-                ({completedTotal} / 42)
+              مسار الأبطال عبر 6 رتب متدرجة من حركة القطع حتى الملك الخارق{' '}
+              <span
+                dir="ltr"
+                className="inline-block font-extrabold text-emerald-950 whitespace-nowrap"
+              >
+                ({completedTotal} / {ALL_ACADEMY_LESSONS.length})
               </span>
             </p>
           </div>
@@ -78,14 +96,14 @@ export const LearnMap: React.FC<LearnMapProps> = ({
             <button
               type="button"
               data-testid="learn-continue-btn"
-              onClick={() => onSelectStage(nextRecommendedStage)}
+              onClick={() => onSelectLesson(nextRecommendedLesson)}
               className="min-h-[54px] px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-500 active:translate-y-0.5 text-slate-950 font-extrabold text-base flex items-center justify-center gap-2 border-b-4 border-amber-600 transition-all whitespace-nowrap"
             >
               <Play className="w-5 h-5 fill-slate-950" />
               <span>
-                {progress.learnLevels[nextRecommendedStage.id]?.completed
+                {progress.learnLevels[nextRecommendedLesson.id]?.completed
                   ? 'ابدأ من جديد'
-                  : `تابع: ${nextRecommendedStage.titleAr}`}
+                  : `تابع: ${nextRecommendedLesson.titleAr}`}
               </span>
             </button>
 
@@ -161,7 +179,7 @@ export const LearnMap: React.FC<LearnMapProps> = ({
               <div>
                 <h2 className="text-base font-extrabold text-slate-900">أوسمة القطع الست</h2>
                 <p className="text-xs font-medium text-slate-600">
-                  أكمل اختبار كل قطعة لتفتح وسامها الذهبي
+                  أكمل دروس القطع الست في رتبة الجندي لتفتح أوسمتها
                 </p>
               </div>
               <span
@@ -205,90 +223,110 @@ export const LearnMap: React.FC<LearnMapProps> = ({
           </section>
         </div>
 
-        {/* 6 Piece Chapters */}
-        <div className="space-y-8">
-          {LEARN_CHAPTERS.map((chapter) => {
-            const stages = getLearnStagesByPiece(chapter.piece);
-            const completedInChapter = stages.filter(
-              (s) => progress.learnLevels[s.id]?.completed
-            ).length;
-            const hasBadge = progress.masteryBadges.includes(chapter.piece);
+        {/* Rich Vertical Meadow Path Divided into 6 Themed Castle/Banner Ranks */}
+        <div className="relative space-y-6 pt-2">
+          {ACADEMY_RANKS.map((rank, rankIndex) => {
+            const completedInRank = getRankCompletedCount(rank.lessons, progress);
+            const rankComplete = completedInRank === rank.lessons.length;
 
             return (
               <section
-                key={chapter.piece}
-                data-testid={`learn-chapter-${chapter.piece}`}
-                aria-label={`فصل ${chapter.titleAr}`}
-                className="rounded-3xl bg-white/95 border-2 border-emerald-200 shadow-sm overflow-hidden"
+                key={rank.id}
+                data-testid={`academy-rank-${rank.id}`}
+                aria-label={`${rank.titleAr} - ${rank.subtitleAr}`}
+                className="relative"
               >
-                {/* Chapter Banner Header with 2.5D Piece SVG + Completion Counter */}
+                {/* Castle / Rank Banner Header */}
                 <div
-                  className={`bg-gradient-to-l ${chapter.accentBg} text-white p-4 sm:p-5 flex items-center justify-between gap-3`}
+                  className={`relative z-20 rounded-3xl bg-gradient-to-l ${rank.bannerGradient} text-white p-4 sm:p-5 border-2 border-b-[6px] border-black/20 shadow-md flex items-center justify-between gap-3`}
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-14 h-14 rounded-2xl bg-white/95 border-b-4 border-black/15 p-1.5 flex items-center justify-center shrink-0 shadow-sm">
-                      <ChessPieceSvg type={chapter.piece} color="w" />
+                    {/* Sculpted Castle Emblem */}
+                    <div className="relative w-16 h-16 rounded-2xl bg-white/95 border-b-4 border-black/15 p-1.5 flex items-center justify-center shrink-0 shadow-sm">
+                      <ChessPieceSvg type={rank.emblemPiece} color="w" />
+                      <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 border-2 border-white text-slate-950 flex items-center justify-center shadow-xs">
+                        <Castle className="w-3.5 h-3.5" />
+                      </span>
                     </div>
+
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-extrabold text-white/90">
-                          الفصل {chapter.order}
+                          الرتبة {rank.id} · {rank.castleLabelAr}
                         </span>
-                        {hasBadge && (
+                        {rankComplete && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-300 text-amber-950 text-[11px] font-extrabold shadow-xs">
-                            <Award className="w-3.5 h-3.5" />
-                            <span>{chapter.badgeTitleAr}</span>
+                            <Crown className="w-3.5 h-3.5" />
+                            <span>رتبة مكتملة</span>
                           </span>
                         )}
                       </div>
-                      <h2 className="text-lg sm:text-xl font-extrabold truncate">
-                        {chapter.titleAr}
+                      <h2 className="text-xl sm:text-2xl font-extrabold truncate">
+                        {rank.titleAr}
                       </h2>
-                      <p className="text-xs sm:text-sm text-white/90 font-medium">
-                        {chapter.subtitleAr}
+                      <p className="text-xs sm:text-sm font-bold text-white/90">
+                        {rank.subtitleAr}
                       </p>
                     </div>
                   </div>
 
-                  <div className="text-center shrink-0 tabular-nums bg-black/15 rounded-2xl px-3.5 py-2">
+                  {/* Rank Progress Badge (e.g., 2/6) */}
+                  <div
+                    data-testid={`rank-progress-${rank.id}`}
+                    className="text-center shrink-0 tabular-nums bg-black/20 backdrop-blur-xs rounded-2xl px-4 py-2 border border-white/20"
+                  >
                     <div dir="ltr" className="text-lg sm:text-xl font-extrabold leading-none">
-                      {completedInChapter} / 7
+                      {completedInRank}/{rank.lessons.length}
                     </div>
-                    <div className="text-[11px] font-bold text-white/90 mt-1">مراحل</div>
+                    <div className="text-[11px] font-bold text-white/90 mt-1">دروس</div>
                   </div>
                 </div>
 
-                {/* Winding Adventure Stepping-Stone Path */}
-                <div className="relative py-8 px-4 flex flex-col items-center gap-6 bg-gradient-to-b from-emerald-50/60 to-white">
+                {/* Lush Winding Stepping-Stone Meadow Path (6 numbered lesson nodes) */}
+                <div className="relative mx-2 sm:mx-6 -mt-3 pt-10 pb-8 px-4 rounded-b-3xl bg-gradient-to-b from-emerald-100/75 via-emerald-50/75 to-white/90 border-x-2 border-b-2 border-emerald-200/90 flex flex-col items-center gap-7 overflow-hidden">
+                  {/* Winding Checkered Meadow Trail Line */}
                   <div
                     aria-hidden="true"
-                    className="absolute top-12 bottom-12 w-3 rounded-full bg-amber-200/75 border-2 border-dashed border-amber-400/80"
+                    className="absolute top-6 bottom-6 w-4 rounded-full bg-amber-200/80 border-2 border-dashed border-amber-500/70"
                   />
 
-                  {stages.map((stage, idx) => {
-                    const lvl = progress.learnLevels[stage.id];
-                    const unlocked = isLearnStageUnlocked(stage, progress, unlockAllLevels);
+                  {/* Decorative Meadow Grass Dots */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-12 right-8 w-5 h-5 rounded-full bg-emerald-300/45"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1/2 left-8 w-6 h-6 rounded-full bg-teal-300/35"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-14 right-12 w-4 h-4 rounded-full bg-amber-300/45"
+                  />
+
+                  {rank.lessons.map((lesson, idx) => {
+                    const lvl = progress.learnLevels[lesson.id];
+                    const unlocked = isAcademyLessonUnlocked(lesson, progress, unlockAllLevels);
                     const completed = Boolean(lvl?.completed);
                     const stars = lvl?.stars ?? 0;
-                    const isActive = nextRecommendedStage.id === stage.id;
-                    const isExam = stage.stageNumber === 7;
+                    const isActive = nextRecommendedLesson.id === lesson.id;
                     const offsetClass = WINDING_OFFSETS[idx % WINDING_OFFSETS.length];
 
                     return (
                       <motion.div
-                        key={stage.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: idx * 0.03 }}
+                        key={lesson.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.25 }}
+                        transition={{ duration: 0.2 }}
                         className={`relative z-10 flex flex-col items-center ${offsetClass}`}
                       >
-                        {/* Pulsing ring + hero avatar indicator on active node */}
                         <div className="relative">
                           {isActive && unlocked && (
                             <>
                               <span
                                 aria-hidden="true"
-                                className="absolute -inset-2 rounded-full border-4 border-amber-400/75 animate-ping"
+                                className="absolute -inset-2 rounded-full border-4 border-amber-400/80 animate-ping"
                               />
                               <span
                                 aria-hidden="true"
@@ -301,32 +339,34 @@ export const LearnMap: React.FC<LearnMapProps> = ({
 
                           <button
                             type="button"
-                            data-testid={`learn-node-${stage.id}`}
+                            data-testid={`academy-node-${lesson.id}`}
                             disabled={!unlocked}
-                            onClick={() => onSelectStage(stage)}
-                            aria-label={`${stage.stageNumber}. ${stage.titleAr} ${
-                              completed ? `مكتمل بـ ${stars} نجوم` : unlocked ? 'متاح' : 'مقفل'
+                            onClick={() => onSelectLesson(lesson)}
+                            aria-label={`${rank.titleAr} - ${lesson.order}. ${lesson.titleAr} ${
+                              completed
+                                ? `مكتمل بـ ${stars} نجوم`
+                                : unlocked
+                                ? 'متاح'
+                                : 'مقفل'
                             }`}
                             className={`relative w-20 h-20 rounded-full flex flex-col items-center justify-center border-4 border-b-[6px] transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 ${
                               completed
                                 ? 'bg-amber-400 border-amber-600 text-amber-950 shadow-md hover:scale-105 active:translate-y-0.5'
                                 : isActive && unlocked
-                                ? 'bg-emerald-500 border-emerald-700 text-white shadow-lg hover:scale-105 active:translate-y-0.5'
+                                ? `${rank.nodeBg} ${rank.nodeBorder} text-white shadow-lg hover:scale-105 active:translate-y-0.5`
                                 : unlocked
-                                ? isExam
-                                  ? 'bg-violet-500 border-violet-700 text-white shadow-md hover:scale-105 active:translate-y-0.5'
-                                  : 'bg-sky-500 border-sky-700 text-white shadow-md hover:scale-105 active:translate-y-0.5'
+                                ? `${rank.nodeBg} ${rank.nodeBorder} text-white shadow-md hover:scale-105 active:translate-y-0.5`
                                 : 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed'
                             }`}
                           >
                             {completed ? (
                               <Check className="w-8 h-8 stroke-[3]" />
                             ) : unlocked ? (
-                              isExam ? (
-                                <Award className="w-8 h-8" />
+                              lesson.isEndless ? (
+                                <InfinityIcon className="w-8 h-8 stroke-[2.5]" />
                               ) : (
                                 <span className="text-2xl font-extrabold tabular-nums">
-                                  {stage.stageNumber}
+                                  {lesson.order}
                                 </span>
                               )
                             ) : (
@@ -349,20 +389,35 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                           ))}
                         </div>
 
-                        {/* Stage Name Label */}
-                        <span
-                          className={`mt-1 px-2.5 py-0.5 rounded-xl border text-xs sm:text-sm font-bold text-center max-w-[190px] shadow-xs ${
-                            isExam
-                              ? 'bg-violet-50 border-violet-200 text-violet-900'
-                              : 'bg-white/95 border-slate-200 text-slate-800'
-                          }`}
-                        >
-                          {stage.stageNumber}. {stage.titleAr}
-                        </span>
+                        {/* Stepping-Stone Label */}
+                        <div className="mt-1 px-3 py-1 rounded-2xl bg-white/95 border border-emerald-200 text-center max-w-[210px] shadow-xs">
+                          <div className="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">
+                            {lesson.order}. {lesson.titleAr}
+                          </div>
+                          <div className="text-[11px] font-bold text-emerald-700 mt-0.5">
+                            {lesson.isEndless
+                              ? 'تحدٍ لا نهائي'
+                              : lesson.drills.length === 1
+                              ? 'تدريب تمهيدي'
+                              : lesson.drills.length === 2
+                              ? 'تدريبان'
+                              : `${lesson.drills.length} تدريبات`}
+                          </div>
+                        </div>
                       </motion.div>
                     );
                   })}
                 </div>
+
+                {/* Golden Path Bridge Connecting to Next Rank Castle */}
+                {rankIndex < ACADEMY_RANKS.length - 1 && (
+                  <div
+                    aria-hidden="true"
+                    className="flex justify-center -my-1 relative z-10"
+                  >
+                    <div className="w-4 h-8 bg-amber-300/80 border-x-2 border-dashed border-amber-500/80" />
+                  </div>
+                )}
               </section>
             );
           })}

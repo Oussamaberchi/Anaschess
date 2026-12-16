@@ -85,6 +85,12 @@ class SoundEngine {
     this.tone(175, 0.11, 'sine', 0.09, 0, 135);
   }
 
+  playHmm() {
+    // Gentle, curious two-note "hmm?" inflection for legal-but-suboptimal moves
+    this.tone(330, 0.12, 'sine', 0.1, 0, 310);
+    this.tone(300, 0.16, 'sine', 0.09, 0.11, 355);
+  }
+
   playVictory() {
     // Warm, calm 3-note chime on lesson completion
     const notes = [523.25, 659.25, 783.99];
