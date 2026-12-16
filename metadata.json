@@ -1,0 +1,6 @@
+{
+  "name": "مملكة الشطرنج - مغامرة الأبطال",
+  "description": "تطبيق تفاعلي ممتع لتعليم الشطرنج الحقيقي 8×8 للأطفال باللغة العربية مع تتبع التقدم ولوحة للأب.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

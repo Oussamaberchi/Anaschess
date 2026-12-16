@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --font-sans: var(--font-cairo), system-ui, sans-serif;
+  --font-mono: var(--font-mono-tabular), monospace;
+}
+
+@layer base {
+  html,
+  body {
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+}
+
+@keyframes piece-shake-x {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  40% {
+    transform: translate3d(6px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  80% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+.animate-piece-shake {
+  animation: piece-shake-x 280ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}

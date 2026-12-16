@@ -1,0 +1,311 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { Chess, type Color, type Move, type Square } from 'chess.js';
+import { motion } from 'motion/react';
+import { ShieldAlert, AlertTriangle } from 'lucide-react';
+import { ChessPieceSvg } from './ChessPieces';
+import { FILES, RANKS, getAttackedSquares } from '@/lib/chess-helpers';
+
+export interface ChessBoardProps {
+  fen: string;
+  playerColor?: Color;
+  interactive?: boolean;
+  showCoordinates?: boolean;
+  visionHelperEnabled?: boolean;
+  lastMove?: { from: Square; to: Square } | null;
+  hintFromSquare?: Square | null;
+  hintToSquare?: Square | null;
+  shakingSquare?: Square | null;
+  showLegalDots?: boolean;
+  blunderTargetSquare?: Square | null;
+  blunderAttackerSquares?: Square[];
+  onMoveAttempt: (from: Square, to: Square) => void;
+  onPieceSelect?: (square: Square) => void;
+  onIllegalCheckClick?: () => void;
+}
+
+export const ChessBoard: React.FC<ChessBoardProps> = ({
+  fen,
+  playerColor = 'w',
+  interactive = true,
+  showCoordinates = true,
+  visionHelperEnabled = true,
+  lastMove = null,
+  hintFromSquare = null,
+  hintToSquare = null,
+  shakingSquare = null,
+  showLegalDots = true,
+  blunderTargetSquare = null,
+  blunderAttackerSquares = [],
+  onMoveAttempt,
+  onPieceSelect,
+  onIllegalCheckClick,
+}) => {
+  const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
+  const [draggedSquare, setDraggedSquare] = useState<Square | null>(null);
+
+  const chess = useMemo(() => {
+    try {
+      return new Chess(fen);
+    } catch {
+      return new Chess();
+    }
+  }, [fen]);
+
+  // Clear selection if fen changes or piece disappeared
+  const activeSelected = useMemo(() => {
+    if (!selectedSquare) return null;
+    const p = chess.get(selectedSquare);
+    if (!p || p.color !== chess.turn() || p.color !== playerColor) return null;
+    return selectedSquare;
+  }, [selectedSquare, chess, playerColor]);
+
+  const legalMovesForSelected = useMemo(() => {
+    const map = new Map<Square, Move>();
+    if (!activeSelected) return map;
+    const moves = chess.moves({ square: activeSelected, verbose: true });
+    for (const m of moves) {
+      map.set(m.to, m);
+    }
+    return map;
+  }, [activeSelected, chess]);
+
+  const enemyColor: Color = playerColor === 'w' ? 'b' : 'w';
+
+  const enemyAttackedSquares = useMemo(() => {
+    if (!visionHelperEnabled) return new Set<Square>();
+    return getAttackedSquares(chess, enemyColor);
+  }, [chess, enemyColor, visionHelperEnabled]);
+
+  const kingInCheckSquare = useMemo(() => {
+    if (!chess.isCheck()) return null;
+    const turn = chess.turn();
+    const board = chess.board();
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const piece = board[r][c];
+        if (piece && piece.type === 'k' && piece.color === turn) {
+          return `${FILES[c]}${RANKS[r]}` as Square;
+        }
+      }
+    }
+    return null;
+  }, [chess]);
+
+  const handleSquareClick = (sq: Square) => {
+    if (!interactive) return;
+    if (chess.turn() !== playerColor) return;
+
+    // If a piece is already selected and sq is a legal destination -> move!
+    if (activeSelected && legalMovesForSelected.has(sq)) {
+      setSelectedSquare(null);
+      onMoveAttempt(activeSelected, sq);
+      return;
+    }
+
+    const clickedPiece = chess.get(sq);
+
+    // If clicking own piece -> select it
+    if (clickedPiece && clickedPiece.color === playerColor) {
+      if (activeSelected === sq) {
+        setSelectedSquare(null);
+      } else {
+        setSelectedSquare(sq);
+        onPieceSelect?.(sq);
+      }
+      return;
+    }
+
+    // If King is in check and child tries to click an illegal target while another piece is selected
+    if (activeSelected && chess.isCheck() && !legalMovesForSelected.has(sq)) {
+      onIllegalCheckClick?.();
+    }
+
+    setSelectedSquare(null);
+  };
+
+  const handleDragStart = (sq: Square, e: React.DragEvent<HTMLButtonElement>) => {
+    if (!interactive || chess.turn() !== playerColor) {
+      e.preventDefault();
+      return;
+    }
+    const piece = chess.get(sq);
+    if (!piece || piece.color !== playerColor) {
+      e.preventDefault();
+      return;
+    }
+    setDraggedSquare(sq);
+    setSelectedSquare(sq);
+    onPieceSelect?.(sq);
+    e.dataTransfer.setData('text/plain', sq);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLButtonElement>) => {
+    if (!interactive) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  };
+
+  const handleDrop = (targetSq: Square, e: React.DragEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    const fromSq = (draggedSquare || e.dataTransfer.getData('text/plain')) as Square;
+    setDraggedSquare(null);
+    if (!fromSq || fromSq === targetSq) return;
+
+    const moves = chess.moves({ square: fromSq, verbose: true });
+    const isLegal = moves.some((m) => m.to === targetSq);
+    if (isLegal) {
+      setSelectedSquare(null);
+      onMoveAttempt(fromSq, targetSq);
+    } else if (chess.isCheck()) {
+      onIllegalCheckClick?.();
+    }
+  };
+
+  return (
+    <div
+      dir="ltr"
+      data-testid="chessboard-8x8"
+      className="relative select-none rounded-2xl p-1.5 sm:p-2.5 bg-[#3B281A] shadow-[0_12px_30px_rgba(20,40,20,0.26)] border-4 border-[#5A3F2B] w-full max-w-[min(93vw,56dvh)] sm:max-w-[min(86vw,58dvh)] lg:max-w-[min(52vw,64dvh)] aspect-square mx-auto"
+    >
+      <div className="grid grid-cols-8 grid-rows-8 w-full h-full rounded-xl overflow-hidden border-2 border-[#2A1C14]">
+        {RANKS.map((rank, rIdx) =>
+          FILES.map((file, cIdx) => {
+            const sq = `${file}${rank}` as Square;
+            const isLight = (rIdx + cIdx) % 2 === 0;
+            const piece = chess.get(sq);
+            const isSelected = activeSelected === sq;
+            const isLegalTarget = legalMovesForSelected.has(sq);
+            const isAttackedByEnemy = enemyAttackedSquares.has(sq);
+            const isLastMove = lastMove?.from === sq || lastMove?.to === sq;
+            const isHintFrom = hintFromSquare === sq;
+            const isHintTo = hintToSquare === sq;
+            const isKingInCheck = kingInCheckSquare === sq;
+            const isBlunderTarget = blunderTargetSquare === sq;
+            const isBlunderAttacker = blunderAttackerSquares.includes(sq);
+            const isShaking = shakingSquare === sq;
+
+            // Classic high-contrast tournament chess palette (#EEEED2 / #769656 / #F6F669)
+            let squareBg = isLight ? 'bg-[#EEEED2]' : 'bg-[#769656]';
+            if (isLastMove) {
+              squareBg = isLight ? 'bg-[#F6F669]/80' : 'bg-[#BACA44]';
+            }
+            if (isSelected) {
+              squareBg = 'bg-[#F6F669]';
+            }
+            if (isKingInCheck) {
+              squareBg = 'bg-rose-500';
+            }
+            if (isBlunderTarget) {
+              squareBg = 'bg-amber-400';
+            }
+            if (isBlunderAttacker) {
+              squareBg = 'bg-orange-500';
+            }
+
+            const coordColor = isLight ? 'text-[#5A7542]' : 'text-[#EEEED2]';
+            const showShieldWarning =
+              showLegalDots &&
+              visionHelperEnabled &&
+              activeSelected !== null &&
+              isLegalTarget &&
+              isAttackedByEnemy;
+
+            const pieceLabel = piece ? `${piece.color === 'w' ? 'أبيض' : 'أسود'} ${piece.type} ${sq}` : `مربع ${sq}`;
+
+            return (
+              <button
+                key={sq}
+                type="button"
+                data-square={sq}
+                aria-label={pieceLabel}
+                onClick={() => handleSquareClick(sq)}
+                onDragStart={(e) => handleDragStart(sq, e)}
+                onDragOver={handleDragOver}
+                onDrop={(e) => handleDrop(sq, e)}
+                draggable={Boolean(interactive && piece && piece.color === playerColor && chess.turn() === playerColor)}
+                className={`relative flex items-center justify-center w-full h-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:z-10 ${squareBg}`}
+              >
+                {/* Rank coordinate on leftmost column (file a) */}
+                {showCoordinates && cIdx === 0 && (
+                  <span
+                    className={`absolute top-0.5 left-1 text-[9px] sm:text-[11px] font-bold leading-none pointer-events-none ${coordColor}`}
+                  >
+                    {rank}
+                  </span>
+                )}
+
+                {/* File coordinate on bottom rank (rank 1) */}
+                {showCoordinates && rIdx === 7 && (
+                  <span
+                    className={`absolute bottom-0.5 right-1 text-[9px] sm:text-[11px] font-bold leading-none pointer-events-none ${coordColor}`}
+                  >
+                    {file}
+                  </span>
+                )}
+
+                {/* Smart Hint pulsing ring (Hint 1 = source piece, Hint 2 = target square) */}
+                {(isHintFrom || isHintTo) && (
+                  <span
+                    className={`absolute inset-1 rounded-lg border-4 pointer-events-none animate-pulse z-20 ${
+                      isHintFrom ? 'border-amber-400 bg-amber-300/25' : 'border-sky-400 bg-sky-300/30'
+                    }`}
+                  />
+                )}
+
+                {/* Legal move indicator */}
+                {showLegalDots && isLegalTarget && !showShieldWarning && (
+                  <span
+                    className={`pointer-events-none z-10 ${
+                      piece
+                        ? 'absolute inset-0.5 rounded-full border-4 border-emerald-500/85'
+                        : 'w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-emerald-600/75 ring-4 ring-emerald-200/70'
+                    }`}
+                  />
+                )}
+
+                {/* Visual Threat Overlay: attacked legal move square gets a red warning shield */}
+                {showShieldWarning && (
+                  <span
+                    className="absolute inset-0.5 rounded-lg border-2 border-rose-600 bg-rose-500/25 pointer-events-none z-20 flex items-start justify-end p-0.5"
+                    title="مربع مهدد!"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-700 fill-rose-100 drop-shadow" />
+                  </span>
+                )}
+
+                {/* Blunder attacker badge */}
+                {isBlunderAttacker && (
+                  <span className="absolute top-0.5 right-0.5 z-20 pointer-events-none">
+                    <AlertTriangle className="w-4 h-4 text-white fill-rose-600 drop-shadow" />
+                  </span>
+                )}
+
+                {/* Chess Piece */}
+                {piece && (
+                  <motion.div
+                    layoutId={`piece-${sq}-${piece.color}-${piece.type}`}
+                    initial={{ scale: 0.9, opacity: 0.9 }}
+                    animate={{
+                      scale: isSelected ? 1.1 : 1,
+                      y: isSelected ? -2 : 0,
+                      opacity: 1,
+                    }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className={`w-[84%] h-[84%] z-10 pointer-events-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)] ${
+                      isShaking ? 'animate-piece-shake' : ''
+                    }`}
+                  >
+                    <ChessPieceSvg type={piece.type} color={piece.color} />
+                  </motion.div>
+                )}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
