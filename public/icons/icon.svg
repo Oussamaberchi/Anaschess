@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#589B43" />
+      <stop offset="100%" stop-color="#4E8A3B" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="48%" stop-color="#FBBF24" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="goldShine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.2" />
+    </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#1D3D14" flood-opacity="0.34" />
+    </filter>
+  </defs>
+
+  <!-- Full-bleed solid/subtle gradient #4E8A3B background for maskable safe-zone compliance -->
+  <rect width="512" height="512" fill="url(#bgGrad)" />
+
+  <!-- Subtle warm chess-board motif in background (kept gentle inside safe zone) -->
+  <g opacity="0.10" fill="#FFFFFF">
+    <rect x="64" y="64" width="96" height="96" rx="14" />
+    <rect x="256" y="64" width="96" height="96" rx="14" />
+    <rect x="160" y="160" width="96" height="96" rx="14" />
+    <rect x="352" y="160" width="96" height="96" rx="14" />
+    <rect x="64" y="256" width="96" height="96" rx="14" />
+    <rect x="256" y="256" width="96" height="96" rx="14" />
+    <rect x="160" y="352" width="96" height="96" rx="14" />
+    <rect x="352" y="352" width="96" height="96" rx="14" />
+  </g>
+
+  <!-- Soft inner emblem circle (fits comfortably inside 80% maskable safe zone: 51px..461px) -->
+  <circle cx="256" cy="256" r="186" fill="#3D702D" opacity="0.55" />
+  <circle cx="256" cy="256" r="174" fill="none" stroke="#FDE68A" stroke-width="6" opacity="0.45" />
+
+  <!-- Golden Friendly Chess Rook + Crown (centered safely inside 80% circle) -->
+  <g filter="url(#softShadow)">
+    <!-- Small Golden Royal Crown resting atop the Rook -->
+    <path
+      d="M204 146 L194 108 L228 126 L256 94 L284 126 L318 108 L308 146 Z"
+      fill="url(#goldGrad)"
+      stroke="#92400E"
+      stroke-width="8"
+      stroke-linejoin="round"
+    />
+    <circle cx="194" cy="105" r="9" fill="#FEF3C7" stroke="#92400E" stroke-width="5" />
+    <circle cx="256" cy="90" r="11" fill="#FEF3C7" stroke="#92400E" stroke-width="5" />
+    <circle cx="318" cy="105" r="9" fill="#FEF3C7" stroke="#92400E" stroke-width="5" />
+
+    <!-- Rook Battlements (3 friendly rounded turrets) -->
+    <path
+      d="M174 162 H206 V186 H236 V162 H276 V186 H306 V162 H338 V212 C338 223 329 232 318 232 H194 C183 232 174 223 174 212 Z"
+      fill="url(#goldGrad)"
+      stroke="#92400E"
+      stroke-width="9"
+      stroke-linejoin="round"
+    />
+
+    <!-- Rook Tower Body -->
+    <path
+      d="M200 232 H312 L326 346 H186 Z"
+      fill="url(#goldGrad)"
+      stroke="#92400E"
+      stroke-width="9"
+      stroke-linejoin="round"
+    />
+
+    <!-- Friendly Rook Door / Smile Arch -->
+    <path
+      d="M236 346 V296 C236 284 245 275 256 275 C267 275 276 284 276 296 V346 Z"
+      fill="#78350F"
+      opacity="0.88"
+    />
+
+    <!-- Warm Specular Highlight -->
+    <path
+      d="M212 246 H228 L220 332 H204 Z"
+      fill="url(#goldShine)"
+      opacity="0.65"
+    />
+
+    <!-- Rook Pedestal Base -->
+    <rect
+      x="166"
+      y="344"
+      width="180"
+      height="30"
+      rx="13"
+      fill="url(#goldGrad)"
+      stroke="#92400E"
+      stroke-width="9"
+    />
+    <rect
+      x="150"
+      y="372"
+      width="212"
+      height="30"
+      rx="14"
+      fill="url(#goldGrad)"
+      stroke="#92400E"
+      stroke-width="9"
+    />
+  </g>
+</svg>

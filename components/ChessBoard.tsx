@@ -180,9 +180,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     <div
       dir="ltr"
       data-testid="chessboard-8x8"
-      className="relative select-none rounded-2xl p-1.5 sm:p-2.5 bg-[#3B281A] shadow-[0_12px_30px_rgba(20,40,20,0.26)] border-4 border-[#5A3F2B] w-full max-w-[min(93vw,56dvh)] sm:max-w-[min(86vw,58dvh)] lg:max-w-[min(52vw,64dvh)] aspect-square mx-auto"
+      className="relative select-none touch-none rounded-2xl p-1.5 sm:p-2.5 bg-[#3B281A] shadow-[0_12px_30px_rgba(20,40,20,0.26)] border-4 border-[#5A3F2B] w-full max-w-[min(92vw,50dvh)] sm:max-w-[min(84vw,56dvh)] lg:max-w-[min(52vw,62dvh)] aspect-square mx-auto"
     >
-      <div className="grid grid-cols-8 grid-rows-8 w-full h-full rounded-xl overflow-hidden border-2 border-[#2A1C14]">
+      <div className="grid grid-cols-8 grid-rows-8 w-full h-full rounded-xl overflow-hidden border-2 border-[#2A1C14] touch-none">
         {RANKS.map((rank, rIdx) =>
           FILES.map((file, cIdx) => {
             const sq = `${file}${rank}` as Square;
@@ -250,7 +250,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDrop(sq, e)}
                 draggable={Boolean(interactive && piece && piece.color === playerColor && chess.turn() === playerColor)}
-                className={`relative flex items-center justify-center w-full h-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:z-10 ${squareBg}`}
+                className={`relative flex items-center justify-center w-full h-full touch-none transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:z-10 ${squareBg}`}
               >
                 {/* Rank coordinate on leftmost column (file a) */}
                 {showCoordinates && cIdx === 0 && (

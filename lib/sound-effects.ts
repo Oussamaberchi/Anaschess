@@ -3,6 +3,46 @@
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
+  private unlockListenerAttached = false;
+
+  constructor() {
+    this.attachUnlockListener();
+  }
+
+  private attachUnlockListener() {
+    if (typeof window === 'undefined' || this.unlockListenerAttached) return;
+    this.unlockListenerAttached = true;
+
+    const handleFirstGesture = () => {
+      this.unlock();
+      window.removeEventListener('pointerdown', handleFirstGesture, true);
+      window.removeEventListener('touchstart', handleFirstGesture, true);
+      window.removeEventListener('keydown', handleFirstGesture, true);
+    };
+
+    window.addEventListener('pointerdown', handleFirstGesture, true);
+    window.addEventListener('touchstart', handleFirstGesture, true);
+    window.addEventListener('keydown', handleFirstGesture, true);
+  }
+
+  /** Unlock / resume Web AudioContext cleanly on first pointerdown / touchstart */
+  unlock() {
+    if (typeof window === 'undefined') return;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        return;
+      }
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -14,6 +54,7 @@ class SoundEngine {
 
   private getContext(): AudioContext | null {
     if (!this.enabled || typeof window === 'undefined') return null;
+    this.attachUnlockListener();
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||

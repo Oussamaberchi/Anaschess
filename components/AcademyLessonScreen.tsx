@@ -420,9 +420,13 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   return (
     <div
       data-testid="academy-lesson-screen"
-      className="min-h-[calc(100dvh-7.5rem)] pb-24 pt-2.5 px-3 sm:px-6 bg-gradient-to-b from-[#ECFDF5] via-[#E6F9EE] to-[#D7F5E5]"
+      className={`${
+        lessonCompleted
+          ? 'min-h-[calc(100dvh-7.5rem)] pb-20 pt-3'
+          : 'h-[calc(100dvh-7.5rem)] overflow-hidden py-1.5 sm:py-2.5'
+      } px-2.5 sm:px-6 bg-gradient-to-b from-[#ECFDF5] via-[#E6F9EE] to-[#D7F5E5] flex flex-col`}
     >
-      <div className="max-w-3xl mx-auto flex flex-col gap-2">
+      <div className="max-w-3xl w-full mx-auto flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2">
         {/* Seamless Top Bar: Back, Progress Bar (1/5..5/5), Optional Hint, Restart */}
         <div className="flex items-center gap-2">
           <button
@@ -710,8 +714,8 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
             </div>
           </motion.section>
         ) : (
-          /* Full-width 8x8 Interactive Chessboard with Teal Goal Highlights */
-          <div className="flex items-center justify-center py-0.5">
+          /* Full-width 8x8 Interactive Chessboard centered inside remaining 100dvh space */
+          <div className="flex-1 min-h-0 flex items-center justify-center">
             <ChessBoard
               fen={displayedFen}
               playerColor="w"

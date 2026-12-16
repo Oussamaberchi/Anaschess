@@ -168,9 +168,9 @@ export const LearnBoard: React.FC<LearnBoardProps> = ({
       dir="ltr"
       data-testid="learn-board"
       data-grid-size={size}
-      className="relative select-none rounded-2xl p-1.5 sm:p-2.5 bg-[#3B281A] shadow-[0_12px_30px_rgba(20,40,20,0.26)] border-4 border-[#5A3F2B] w-full max-w-[min(93vw,56dvh)] sm:max-w-[min(86vw,58dvh)] lg:max-w-[min(50vw,62dvh)] aspect-square mx-auto"
+      className="relative select-none touch-none rounded-2xl p-1.5 sm:p-2.5 bg-[#3B281A] shadow-[0_12px_30px_rgba(20,40,20,0.26)] border-4 border-[#5A3F2B] w-full max-w-[min(92vw,50dvh)] sm:max-w-[min(84vw,56dvh)] lg:max-w-[min(50vw,60dvh)] aspect-square mx-auto"
     >
-      <div className="relative w-full h-full rounded-xl overflow-hidden border-2 border-[#2A1C14]">
+      <div className="relative w-full h-full rounded-xl overflow-hidden border-2 border-[#2A1C14] touch-none">
         {/* Static NxN Grid */}
         <div
           className="grid w-full h-full"
@@ -225,7 +225,7 @@ export const LearnBoard: React.FC<LearnBoardProps> = ({
                   }}
                   onDrop={(e) => handleDrop(pos, e)}
                   draggable={Boolean(interactive && !state.completed && isPlayerHere)}
-                  className={`relative flex items-center justify-center w-full h-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:z-20 ${bgClass}`}
+                  className={`relative flex items-center justify-center w-full h-full touch-none transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:z-20 ${bgClass}`}
                 >
                   {/* Coordinates on outer edge */}
                   {showCoordinates && col === 0 && (

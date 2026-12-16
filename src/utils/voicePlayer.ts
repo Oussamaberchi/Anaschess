@@ -1,22 +1,45 @@
 import type { AudioKey } from '@/src/data/audioManifest';
+import { soundEngine } from '@/lib/sound-effects';
 
-type AudioExt = 'mp3' | 'wav' | 'webm';
+export type StaticAudioExt = '.wav' | '.webm' | '.mp3' | '.m4a';
 
-const EXT_FALLBACK_ORDER: AudioExt[] = ['mp3', 'wav', 'webm'];
+/**
+ * Recorded clips exported from our Mic Recorder were encoded as 24kHz mono `.wav`
+ * (with `.webm` fallback when AudioContext decoding was unavailable).
+ * Prioritize `.wav` first, then cleanly fall back across `.webm`, `.mp3`, and `.m4a`.
+ */
+export const DEFAULT_EXT_ORDER: readonly StaticAudioExt[] = ['.wav', '.webm', '.mp3', '.m4a'];
+
+/**
+ * Pure helper returning the ordered list of extensions to try for a clip.
+ * Once any clip succeeds during the session, `detectedExt` is placed first so
+ * subsequent clips load directly without repeated 404 probes.
+ */
+export function getAudioExtensionCandidates(
+  detectedExt: StaticAudioExt | null
+): StaticAudioExt[] {
+  if (!detectedExt) {
+    return [...DEFAULT_EXT_ORDER];
+  }
+  return [detectedExt, ...DEFAULT_EXT_ORDER.filter((ext) => ext !== detectedExt)];
+}
 
 /**
  * Zero-latency, offline-ready Pre-generated Static Audio Manager.
- * Checks `/audio/${audioKey}.mp3` first (lightweight for PWA), with automatic
- * fallback to `.wav` and `.webm` so whichever format is uploaded to `public/audio/`
- * plays seamlessly. Unlocks on first interaction, cancels active clips immediately
- * on move/replay, and fails completely silently if no asset exists yet.
+ * - Prioritizes `.wav` (our recorded ZIP export format) with clean fallback across
+ *   `['.wav', '.webm', '.mp3', '.m4a']`.
+ * - Remembers the first working extension in memory for the session to avoid repeated 404s.
+ * - Unlocks both Web AudioContext and HTML5 Audio on the first `pointerdown` / `touchstart`.
+ * - Zero `window.speechSynthesis` fallback: if an audio file is missing, fails silently
+ *   while keeping Web Audio SFX active.
  */
 class StaticVoicePlayer {
   private enabled = true;
   private unlocked = false;
   private unlockListenerAttached = false;
+  private detectedExt: StaticAudioExt | null = null;
   private cache = new Map<AudioKey, HTMLAudioElement>();
-  private extIndexMap = new Map<AudioKey, number>();
+  private triedExts = new Map<AudioKey, Set<StaticAudioExt>>();
   private missingKeys = new Set<AudioKey>();
   private activeAudio: HTMLAudioElement | null = null;
   private pendingKey: AudioKey | null = null;
@@ -35,7 +58,9 @@ class StaticVoicePlayer {
 
     const handleFirstInteraction = () => {
       this.unlocked = true;
+      soundEngine.unlock();
       window.removeEventListener('pointerdown', handleFirstInteraction, true);
+      window.removeEventListener('touchstart', handleFirstInteraction, true);
       window.removeEventListener('keydown', handleFirstInteraction, true);
 
       // If a clip was queued before audio unlock and voice is enabled, play it now
@@ -47,6 +72,7 @@ class StaticVoicePlayer {
     };
 
     window.addEventListener('pointerdown', handleFirstInteraction, true);
+    window.addEventListener('touchstart', handleFirstInteraction, true);
     window.addEventListener('keydown', handleFirstInteraction, true);
   }
 
@@ -62,7 +88,26 @@ class StaticVoicePlayer {
     return this.enabled;
   }
 
-  private handleLoadFailure(audioKey: AudioKey, failedExtIdx: number, failedAudio: HTMLAudioElement) {
+  getDetectedExtension(): StaticAudioExt | null {
+    return this.detectedExt;
+  }
+
+  private pickNextExtension(audioKey: AudioKey): StaticAudioExt | null {
+    const tried = this.triedExts.get(audioKey);
+    const candidates = getAudioExtensionCandidates(this.detectedExt);
+    for (const ext of candidates) {
+      if (!tried || !tried.has(ext)) {
+        return ext;
+      }
+    }
+    return null;
+  }
+
+  private handleLoadFailure(
+    audioKey: AudioKey,
+    failedExt: StaticAudioExt,
+    failedAudio: HTMLAudioElement
+  ) {
     const wasActive = this.activeAudio === failedAudio;
     if (this.cache.get(audioKey) === failedAudio) {
       this.cache.delete(audioKey);
@@ -71,47 +116,70 @@ class StaticVoicePlayer {
       this.activeAudio = null;
     }
 
-    const nextIdx = failedExtIdx + 1;
-    if (nextIdx < EXT_FALLBACK_ORDER.length && !this.missingKeys.has(audioKey)) {
-      this.extIndexMap.set(audioKey, nextIdx);
+    let tried = this.triedExts.get(audioKey);
+    if (!tried) {
+      tried = new Set<StaticAudioExt>();
+      this.triedExts.set(audioKey, tried);
+    }
+    tried.add(failedExt);
+
+    const nextExt = this.pickNextExtension(audioKey);
+    if (nextExt && !this.missingKeys.has(audioKey)) {
       if (wasActive) {
         this.startPlayback(audioKey, true);
       }
       return;
     }
 
-    // None of .mp3 / .wav / .webm exists -> remember silently so we never retry
+    // All candidate extensions failed -> remember silently so we never retry
     this.missingKeys.add(audioKey);
   }
 
   private getOrCreateAudio(
     audioKey: AudioKey
-  ): { audio: HTMLAudioElement; extIdx: number } | null {
+  ): { audio: HTMLAudioElement; ext: StaticAudioExt } | null {
     if (!this.isBrowser() || this.missingKeys.has(audioKey)) return null;
 
-    const extIdx = this.extIndexMap.get(audioKey) ?? 0;
-    const ext = EXT_FALLBACK_ORDER[extIdx];
-    let audio = this.cache.get(audioKey);
-    if (!audio) {
-      audio = new Audio(`/audio/${audioKey}.${ext}`);
-      audio.preload = 'auto';
-      const capturedAudio = audio;
-      capturedAudio.addEventListener(
-        'error',
-        () => {
-          this.handleLoadFailure(audioKey, extIdx, capturedAudio);
-        },
-        { once: true }
-      );
-      this.cache.set(audioKey, capturedAudio);
+    const cached = this.cache.get(audioKey);
+    if (cached) {
+      const cachedExt = (cached.dataset?.audioExt as StaticAudioExt | undefined) ?? this.detectedExt ?? '.wav';
+      return { audio: cached, ext: cachedExt };
     }
-    return { audio, extIdx };
+
+    const ext = this.pickNextExtension(audioKey);
+    if (!ext) {
+      this.missingKeys.add(audioKey);
+      return null;
+    }
+
+    const audio = new Audio(`/audio/${audioKey}${ext}`);
+    audio.preload = 'auto';
+    audio.dataset.audioExt = ext;
+
+    const rememberWorkingExt = () => {
+      if (!this.detectedExt) {
+        this.detectedExt = ext;
+      }
+    };
+
+    audio.addEventListener('canplay', rememberWorkingExt, { once: true });
+    audio.addEventListener('loadeddata', rememberWorkingExt, { once: true });
+    audio.addEventListener(
+      'error',
+      () => {
+        this.handleLoadFailure(audioKey, ext, audio);
+      },
+      { once: true }
+    );
+
+    this.cache.set(audioKey, audio);
+    return { audio, ext };
   }
 
   private startPlayback(audioKey: AudioKey, force: boolean) {
     const entry = this.getOrCreateAudio(audioKey);
     if (!entry) return;
-    const { audio, extIdx } = entry;
+    const { audio, ext } = entry;
 
     try {
       audio.currentTime = 0;
@@ -123,21 +191,27 @@ class StaticVoicePlayer {
 
     try {
       const playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch((err: unknown) => {
-          const errName =
-            typeof err === 'object' && err !== null && 'name' in err
-              ? String((err as { name?: string }).name)
-              : '';
-          if (errName === 'NotAllowedError' && !this.unlocked && !force) {
-            if (this.activeAudio === audio) {
-              this.activeAudio = null;
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (!this.detectedExt) {
+              this.detectedExt = ext;
             }
-            this.pendingKey = audioKey;
-          } else if (errName !== 'AbortError') {
-            this.handleLoadFailure(audioKey, extIdx, audio);
-          }
-        });
+          })
+          .catch((err: unknown) => {
+            const errName =
+              typeof err === 'object' && err !== null && 'name' in err
+                ? String((err as { name?: string }).name)
+                : '';
+            if (errName === 'NotAllowedError' && !this.unlocked && !force) {
+              if (this.activeAudio === audio) {
+                this.activeAudio = null;
+              }
+              this.pendingKey = audioKey;
+            } else if (errName !== 'AbortError') {
+              this.handleLoadFailure(audioKey, ext, audio);
+            }
+          });
       }
     } catch {
       if (this.activeAudio === audio) {
@@ -169,7 +243,7 @@ class StaticVoicePlayer {
   }
 
   /**
-   * Play a pre-generated static Arabic voice clip (`/audio/${audioKey}.mp3` with `.wav` & `.webm` fallback).
+   * Play a pre-generated static Arabic voice clip (`/audio/${audioKey}<ext>`).
    * Pass `force = true` for explicit Replay Speaker button taps.
    */
   play(audioKey: AudioKey | undefined, force = false) {
@@ -181,8 +255,9 @@ class StaticVoicePlayer {
     this.stop();
 
     if (force) {
-      // Explicit user tap unlocks audio immediately
+      // Explicit user tap unlocks audio & Web AudioContext immediately
       this.unlocked = true;
+      soundEngine.unlock();
     }
 
     this.startPlayback(audioKey, force);
