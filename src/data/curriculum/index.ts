@@ -1,17 +1,90 @@
 import type { AcademyDrill, AcademyLesson, AcademyRank, RankId } from './types';
-import { RANK1_LESSONS } from './rank1_pieces';
-import { RANK2_LESSONS } from './rank2_captures';
-import { RANK3_LESSONS } from './rank3_rules_check';
-import { RANK4_LESSONS } from './rank4_checkmates';
-import { RANK5_LESSONS } from './rank5_tactics';
+import {
+  getPieceInstructionAudioKey,
+  type AudioKey,
+} from '../audioManifest';
+import { RANK1_LESSONS as RAW_RANK1_LESSONS } from './rank1_pieces';
+import { RANK2_LESSONS as RAW_RANK2_LESSONS } from './rank2_captures';
+import { RANK3_LESSONS as RAW_RANK3_LESSONS } from './rank3_rules_check';
+import { RANK4_LESSONS as RAW_RANK4_LESSONS } from './rank4_checkmates';
+import { RANK5_LESSONS as RAW_RANK5_LESSONS } from './rank5_tactics';
 import { generateProceduralSession } from '../../engine/proceduralDrills';
 
 export * from './types';
-export { RANK1_LESSONS } from './rank1_pieces';
-export { RANK2_LESSONS } from './rank2_captures';
-export { RANK3_LESSONS } from './rank3_rules_check';
-export { RANK4_LESSONS } from './rank4_checkmates';
-export { RANK5_LESSONS } from './rank5_tactics';
+
+/**
+ * Resolves the exact semantic pre-generated Arabic audio key for any drill across Ranks 1–6,
+ * falling back to a sensible piece- or goal-appropriate default if not explicitly set.
+ */
+export function resolveDrillAudioKey(drill: AcademyDrill, lessonId?: string): AudioKey {
+  if (drill.audioKey) return drill.audioKey;
+
+  const id = drill.id;
+  // Rank 1 fine-grained per-drill mapping
+  if (id === 'r1-l1-d1') return 'rook_reach';
+  if (id === 'r1-l1-d2' || id === 'r1-l1-d5') return 'rook_path';
+  if (id === 'r1-l1-d3') return 'capture_free';
+  if (id === 'r1-l1-d4') return 'safe_attack';
+
+  if (id === 'r1-l2-d1' || id === 'r1-l2-d2' || id === 'r1-l2-d3') return 'bishop_diag';
+  if (id === 'r1-l2-d4') return 'capture_free';
+  if (id === 'r1-l2-d5') return 'capture_best';
+
+  if (id === 'r1-l3-d1' || id === 'r1-l3-d2' || id === 'r1-l3-d5') return 'queen_move';
+  if (id === 'r1-l3-d3') return 'capture_free';
+  if (id === 'r1-l3-d4') return 'safe_attack';
+
+  if (id.startsWith('r1-l4-')) return 'king_safe';
+
+  if (id === 'r1-l5-d1' || id === 'r1-l5-d2') return 'pawn_advance';
+  if (id === 'r1-l5-d3' || id === 'r1-l5-d4') return 'pawn_capture';
+  if (id === 'r1-l5-d5') return 'pawn_promote';
+
+  if (id.startsWith('r1-l6-')) return 'knight_jump';
+
+  // Rank 2 captures & piece values
+  if (id.startsWith('r2-l1-') || id === 'r2-l6-d1') return 'capture_free';
+  if (id.startsWith('r2-l2-') || id === 'r2-l6-d2') return 'capture_best';
+  if (id.startsWith('r2-l3-') || id === 'r2-l6-d3') return 'safe_attack';
+  if (id.startsWith('r2-l4-') || id === 'r2-l6-d4') return 'escape_danger';
+  if (id.startsWith('r2-l5-') || id === 'r2-l6-d5') return 'defend_piece';
+
+  // Rank 3 check & special rules
+  if (id.startsWith('r3-l1-') || lessonId === 'r3-l1') return 'give_check';
+  if (id.startsWith('r3-l2-') || lessonId === 'r3-l2') return 'escape_check';
+  if (id.startsWith('r3-l3-') || lessonId === 'r3-l3') return 'block_check';
+  if (id.startsWith('r3-l4-') || lessonId === 'r3-l4') return 'capture_checker';
+  if (id.startsWith('r3-l5-') || lessonId === 'r3-l5') return 'pawn_promote';
+  if (id.startsWith('r3-l6-') || lessonId === 'r3-l6') return 'castling';
+
+  // Rank 4 checkmates in 1
+  if (id.startsWith('r4-l5-') || lessonId === 'r4-l5') return 'avoid_stalemate';
+  if (id.startsWith('r4-') || drill.goalType === 'checkmate_in_1') return 'mate_in_1';
+
+  // Rank 5 tactics
+  if (id.startsWith('r5-')) return 'tactic_fork_pin';
+
+  // Sensible fallback by goal / focus piece
+  if (drill.requirePromotionPicker) return 'pawn_promote';
+  if (drill.focusPiece) return getPieceInstructionAudioKey(drill.focusPiece);
+  return 'capture_best';
+}
+
+function withAudioKeys(lessons: AcademyLesson[]): AcademyLesson[] {
+  return lessons.map((lesson) => ({
+    ...lesson,
+    drills: lesson.drills.map((drill) => ({
+      ...drill,
+      audioKey: resolveDrillAudioKey(drill, lesson.id),
+    })),
+  }));
+}
+
+export const RANK1_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK1_LESSONS);
+export const RANK2_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK2_LESSONS);
+export const RANK3_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK3_LESSONS);
+export const RANK4_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK4_LESSONS);
+export const RANK5_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK5_LESSONS);
 
 function buildMasteryMixDrills(): AcademyDrill[] {
   return [

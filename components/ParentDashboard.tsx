@@ -23,6 +23,7 @@ import {
   generateJsTelemetryExport,
   generateMarkdownReport,
 } from '@/lib/telemetry';
+import { AudioPackGenerator } from '@/components/AudioPackGenerator';
 
 interface ParentDashboardProps {
   progress: PlayerProgress;
@@ -421,6 +422,9 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
             </div>
           </section>
         </div>
+
+        {/* Temporary In-Browser Gemini TTS Audio Pack Generator */}
+        <AudioPackGenerator />
 
         {/* Piece Mastery Table & Error Breakdown */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

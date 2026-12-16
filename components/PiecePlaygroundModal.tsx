@@ -13,7 +13,8 @@ import {
 } from '@/lib/learn-engine';
 import { PIECE_ORDER, PIECE_STORIES } from '@/lib/piece-stories';
 import { soundEngine } from '@/lib/sound-effects';
-import { voiceCoach } from '@/lib/voice-coach';
+import { getPieceInstructionAudioKey } from '@/src/data/audioManifest';
+import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessPieceSvg } from './ChessPieces';
 import { LearnBoard } from './LearnBoard';
 
@@ -122,7 +123,7 @@ export const PiecePlaygroundModal: React.FC<PiecePlaygroundModalProps> = ({
     setPlayerPos(start);
     setStarPos(pickNextPlaygroundStar(piece, start));
     setLastMoveFrom(null);
-    voiceCoach.speak(PIECE_STORIES[piece].storyVoiceAr);
+    voicePlayer.play(getPieceInstructionAudioKey(piece));
   };
 
   const handleAttemptMove = (target: GridPos) => {
@@ -200,7 +201,7 @@ export const PiecePlaygroundModal: React.FC<PiecePlaygroundModalProps> = ({
               type="button"
               data-testid="close-playground-btn"
               onClick={() => {
-                voiceCoach.stop();
+                voicePlayer.stop();
                 onClose();
               }}
               aria-label="إغلاق ملعب القطع"
@@ -255,7 +256,7 @@ export const PiecePlaygroundModal: React.FC<PiecePlaygroundModalProps> = ({
           <button
             type="button"
             data-testid="playground-speak-btn"
-            onClick={() => voiceCoach.speak(story.storyVoiceAr, true)}
+            onClick={() => voicePlayer.play(getPieceInstructionAudioKey(selectedPiece), true)}
             aria-label={`استمع لقصة ${story.nameAr}`}
             className="min-h-[44px] px-3 rounded-2xl bg-white hover:bg-emerald-50 border-2 border-emerald-300 border-b-4 active:translate-y-0.5 text-emerald-900 font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 transition-all"
           >

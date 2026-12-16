@@ -24,7 +24,8 @@ import {
 import { LEARN_CHAPTERS } from '@/lib/learn-curriculum';
 import { PIECE_STORIES } from '@/lib/piece-stories';
 import { soundEngine } from '@/lib/sound-effects';
-import { voiceCoach } from '@/lib/voice-coach';
+import { getPieceInstructionAudioKey } from '@/src/data/audioManifest';
+import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessPieceSvg } from './ChessPieces';
 import { LearnBoard } from './LearnBoard';
 import { PromotionModal } from './PromotionModal';
@@ -76,18 +77,15 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
   );
   const story = PIECE_STORIES[stage.piece];
 
-  // Auto-speak friendly Arabic guidance for pre-reader 5-year-olds when entering story or lesson
+  // Auto-play pre-generated Arabic instruction clip for pre-reader 5-year-olds
+  const stageAudioKey = getPieceInstructionAudioKey(stage.piece);
   useEffect(() => {
     if (!voiceCoachEnabled) return;
-    if (showStoryIntro) {
-      voiceCoach.speak(story.storyVoiceAr);
-    } else {
-      voiceCoach.speak(stage.instructionAr);
-    }
+    voicePlayer.play(stageAudioKey);
     return () => {
-      voiceCoach.stop();
+      voicePlayer.stop();
     };
-  }, [voiceCoachEnabled, showStoryIntro, story.storyVoiceAr, stage.instructionAr]);
+  }, [voiceCoachEnabled, showStoryIntro, stageAudioKey]);
 
   const targetMetrics = useMemo(() => {
     const total =
@@ -174,7 +172,7 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
       const gems = stage.stageNumber === 7 ? 15 : stars === 3 ? 8 : 5;
       soundEngine.playVictory();
       if (voiceCoachEnabled) {
-        voiceCoach.speak('أحسنت!');
+        voicePlayer.play('praise_1');
       }
       setEarnedStars(stars);
       onStageCompleted(stage, stars, gems, result.nextState.movesUsed);
@@ -197,7 +195,7 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
     setHintActive(true);
     setHintsUsed((h) => h + 1);
     if (stage.hintAr && voiceCoachEnabled) {
-      voiceCoach.speak(stage.hintAr);
+      voicePlayer.play('hint_prompt');
     }
   };
 
@@ -231,7 +229,7 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
             <button
               type="button"
               onClick={() => {
-                voiceCoach.stop();
+                voicePlayer.stop();
                 onBackToMap();
               }}
               className="min-h-[44px] px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center gap-1.5"
@@ -243,7 +241,7 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
             <button
               type="button"
               data-testid="story-speak-btn"
-              onClick={() => voiceCoach.speak(story.storyVoiceAr, true)}
+              onClick={() => voicePlayer.play(stageAudioKey, true)}
               className="min-h-[44px] px-3.5 rounded-2xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 text-sky-900 font-extrabold text-sm flex items-center gap-1.5"
             >
               <Volume2 className="w-4 h-4 text-sky-600" />
@@ -295,7 +293,7 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
           <button
             type="button"
             onClick={() => {
-              voiceCoach.stop();
+              voicePlayer.stop();
               onBackToMap();
             }}
             aria-label="العودة للخريطة"
@@ -394,7 +392,7 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
           <button
             type="button"
             data-testid="lesson-speak-btn"
-            onClick={() => voiceCoach.speak(stage.instructionAr, true)}
+            onClick={() => voicePlayer.play(stageAudioKey, true)}
             aria-label="استمع لتعليمات المرحلة"
             className="min-h-[44px] min-w-[44px] rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 transition-colors"
           >

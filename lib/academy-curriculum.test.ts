@@ -16,6 +16,10 @@ import {
   validateProceduralDrill,
 } from '../src/engine/proceduralDrills';
 import {
+  ALL_AUDIO_ENTRIES,
+  AUDIO_MANIFEST,
+} from '../src/data/audioManifest';
+import {
   applyOpponentReply,
   evaluateAcademyDrillMove,
   isAcademyLessonUnlocked,
@@ -279,6 +283,77 @@ test('Rank 4 Checkmates: All 30 drills are true Mate-in-1, Lesson 5 stalemate tr
   }
 });
 
+test('Audit Ranks 3, 4, and 5: Every lesson has exactly 5 distinct, tactically safe drills with no hanging bestMoves', () => {
+  const PIECE_VAL: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+  const auditedLessons = [...RANK3_LESSONS, ...RANK4_LESSONS, ...RANK5_LESSONS];
+  assert.equal(auditedLessons.length, 18, 'Ranks 3-5 must contain exactly 18 lessons');
+
+  for (const lesson of auditedLessons) {
+    assert.equal(lesson.drills.length, 5, `${lesson.id} must have exactly 5 drills`);
+    assert.equal(
+      new Set(lesson.drills.map((d) => d.fen)).size,
+      5,
+      `${lesson.id} must have 5 distinct FENs`
+    );
+    assert.equal(
+      new Set(lesson.drills.map((d) => d.titleAr)).size,
+      5,
+      `${lesson.id} must have 5 distinct Arabic drill titles`
+    );
+
+    for (const drill of lesson.drills) {
+      assert.ok(drill.instructionAr.trim().length > 0, `${drill.id} must have Arabic instruction`);
+      assert.ok(drill.bestMoves.length >= 1, `${drill.id} must have at least one bestMove`);
+
+      for (const bm of drill.bestMoves) {
+        const after = new Chess(drill.fen);
+        const mv = after.move({ from: bm.from, to: bm.to, promotion: bm.promotion ?? 'q' });
+        assert.ok(mv, `${drill.id} bestMove ${bm.from}-${bm.to} must be legal`);
+
+        if (drill.goalType !== 'checkmate_in_1') {
+          const landedPiece = after.get(bm.to);
+          assert.ok(landedPiece, `${drill.id} must have landed piece at ${bm.to}`);
+          const enemyCaptures = after.moves({ verbose: true }).filter((r) => r.to === bm.to);
+          for (const cap of enemyCaptures) {
+            const afterCap = new Chess(after.fen());
+            afterCap.move(cap);
+            const whiteRecap = afterCap.moves({ verbose: true }).filter((r) => r.to === bm.to);
+            assert.ok(
+              whiteRecap.length > 0,
+              `${drill.id} bestMove ${bm.from}-${bm.to} must not hang piece to ${cap.piece}${cap.from}x${bm.to}`
+            );
+            assert.ok(
+              PIECE_VAL[cap.piece] >= PIECE_VAL[landedPiece.type],
+              `${drill.id} bestMove ${bm.from}-${bm.to} must not lose material to ${cap.piece}${cap.from}x${bm.to}`
+            );
+          }
+        }
+      }
+
+      if (drill.suboptimalFeedback) {
+        for (const [key, msg] of Object.entries(drill.suboptimalFeedback)) {
+          const [movePart, promoPart] = key.split('=');
+          const [from, to] = movePart.split('-') as [Square, Square];
+          const afterSub = new Chess(drill.fen);
+          const mv = afterSub.move({
+            from,
+            to,
+            promotion: (promoPart as 'q' | 'r' | 'b' | 'n' | undefined) ?? 'q',
+          });
+          assert.ok(mv, `${drill.id} suboptimalFeedback key ${key} must be legal`);
+          if (msg.includes('تعادل')) {
+            assert.equal(
+              afterSub.isStalemate(),
+              true,
+              `${drill.id} suboptimalFeedback ${key} mentions stalemate so it must be true stalemate`
+            );
+          }
+        }
+      }
+    }
+  }
+});
+
 test('Rank 6 Procedural Drill Generator creates fresh, non-repeating, BFS & chess.js validated 5-drill sessions across all modes', () => {
   const pieces: PieceSymbol[] = ['r', 'b', 'q', 'k', 'n', 'p'];
   for (const piece of pieces) {
@@ -331,4 +406,44 @@ test('Academy lesson progression unlocks sequentially and respects unlockAllLeve
     bestAttempts: 5,
   };
   assert.equal(isAcademyLessonUnlocked(ALL_ACADEMY_LESSONS[1], progress, false), true);
+});
+
+test('Static Arabic audio manifest has vocalized entries and every drill in Ranks 1-6 maps to a valid audioKey', () => {
+  assert.ok(ALL_AUDIO_ENTRIES.length >= 32, 'Manifest should contain at least 32 voice clips');
+  const tashkeelRegex = /[\u064B-\u0652]/;
+  for (const entry of ALL_AUDIO_ENTRIES) {
+    assert.ok(
+      tashkeelRegex.test(entry.textArVocalized),
+      `Audio entry ${entry.key} must include Arabic Tashkeel vocalization`
+    );
+  }
+
+  // Every handcrafted drill in Ranks 1-5 must have a valid audioKey
+  for (const lesson of [
+    ...RANK1_LESSONS,
+    ...RANK2_LESSONS,
+    ...RANK3_LESSONS,
+    ...RANK4_LESSONS,
+    ...RANK5_LESSONS,
+  ]) {
+    for (const drill of lesson.drills) {
+      assert.ok(drill.audioKey, `${drill.id} must have an audioKey`);
+      assert.ok(
+        drill.audioKey && drill.audioKey in AUDIO_MANIFEST,
+        `${drill.id} audioKey '${drill.audioKey}' must exist in AUDIO_MANIFEST`
+      );
+    }
+  }
+
+  // Every Rank 6 procedural template must emit a valid audioKey
+  for (const mode of ['star_hunt', 'best_value', 'escape_check', 'hungry_knight', 'mixed_all'] as const) {
+    const drills = generateProceduralSession({ mode, seed: 77, count: 5, selectedPiece: 'b' });
+    for (const drill of drills) {
+      assert.ok(drill.audioKey, `Procedural drill ${drill.id} must have an audioKey`);
+      assert.ok(
+        drill.audioKey && drill.audioKey in AUDIO_MANIFEST,
+        `Procedural drill ${drill.id} audioKey '${drill.audioKey}' must exist in AUDIO_MANIFEST`
+      );
+    }
+  }
 });

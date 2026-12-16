@@ -1,4 +1,5 @@
 import type { PieceSymbol, Square } from 'chess.js';
+import type { AudioKey } from '../audioManifest';
 
 export type RankId = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -58,6 +59,8 @@ export interface AcademyDrill {
   disableHints?: boolean;
   /** Featured chess piece for story & telemetry */
   focusPiece?: PieceSymbol;
+  /** Pre-generated static Arabic audio clip key (/audio/${audioKey}.mp3) */
+  audioKey?: AudioKey;
 }
 
 export type ProceduralMode =

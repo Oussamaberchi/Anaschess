@@ -1,5 +1,6 @@
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import type { AcademyDrill, ProceduralMode } from '../data/curriculum/types';
+import { getPieceInstructionAudioKey } from '../data/audioManifest';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 const PIECE_NAMES_AR: Record<PieceSymbol, string> = {
@@ -364,6 +365,7 @@ function generateStarHuntDrill(
       defaultSuboptimalAr: `حرّك ${PIECE_NAMES_AR[piece]} نحو المربع المضيء مباشرة!`,
       showLegalDotsByDefault: false,
       focusPiece: piece,
+      audioKey: getPieceInstructionAudioKey(piece),
     };
 
     if (validateProceduralDrill(drill)) {
@@ -466,6 +468,7 @@ function generateBestValueDrill(
       defaultSuboptimalAr: `التقط ${PIECE_NAMES_AR[pair.high]} الأثمن بأمان!`,
       showLegalDotsByDefault: false,
       focusPiece: hunter,
+      audioKey: 'capture_best',
     };
 
     if (validateProceduralDrill(drill)) {
@@ -541,6 +544,7 @@ function generateEscapeCheckDrill(
       defaultSuboptimalAr: 'اهرب بالملك فوراً إلى مربع آمن!',
       showLegalDotsByDefault: false,
       focusPiece: 'k',
+      audioKey: 'escape_check',
     };
 
     if (validateProceduralDrill(drill)) {
@@ -642,6 +646,7 @@ function generateHungryKnightDrill(
       defaultSuboptimalAr: 'اقفز إلى المربع المضيء أولاً لتصل للبيدق في القفزة التالية!',
       showLegalDotsByDefault: false,
       focusPiece: 'n',
+      audioKey: 'knight_jump',
     };
 
     if (validateProceduralDrill(drill)) {

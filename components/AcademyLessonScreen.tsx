@@ -16,9 +16,11 @@ import {
 } from 'lucide-react';
 import {
   getAcademyRankById,
+  resolveDrillAudioKey,
   type AcademyDrill,
   type AcademyLesson,
 } from '@/src/data/curriculum';
+import { getPraiseAudioKey, type AudioKey } from '@/src/data/audioManifest';
 import { generateProceduralSession } from '@/src/engine/proceduralDrills';
 import {
   applyOpponentReply,
@@ -28,7 +30,7 @@ import {
   getActiveDrillHintMove,
 } from '@/lib/academy-evaluator';
 import { soundEngine } from '@/lib/sound-effects';
-import { voiceCoach } from '@/lib/voice-coach';
+import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessBoard } from './ChessBoard';
 import { ChessPieceSvg } from './ChessPieces';
 
@@ -130,20 +132,27 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   useEffect(() => {
     return () => {
       clearTimers();
-      voiceCoach.stop();
+      voicePlayer.stop();
     };
   }, [clearTimers]);
 
   const currentDrill: AcademyDrill = activeDrills[drillIdx % totalDrills];
+  const currentAudioKey: AudioKey = useMemo(
+    () => resolveDrillAudioKey(currentDrill, lesson.id),
+    [currentDrill, lesson.id]
+  );
 
-  // Auto-read instruction gently when moving to a new drill
+  // Auto-play pre-generated Arabic instruction clip when moving to a new drill
   useEffect(() => {
     if (!voiceCoachEnabled || lessonCompleted) return;
     const t = window.setTimeout(() => {
-      voiceCoach.speak(currentDrill.instructionAr);
+      voicePlayer.play(currentAudioKey);
     }, 180);
-    return () => window.clearTimeout(t);
-  }, [currentDrill.id, currentDrill.instructionAr, voiceCoachEnabled, lessonCompleted]);
+    return () => {
+      window.clearTimeout(t);
+      voicePlayer.stop();
+    };
+  }, [currentDrill.id, currentAudioKey, voiceCoachEnabled, lessonCompleted]);
 
   const activeGoalSquares = useMemo(
     () => getActiveDrillGoalSquares(currentDrill, stepIndex),
@@ -232,8 +241,8 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     const nextLevel: 1 | 2 = hintLevel === 0 ? 1 : 2;
     setHintLevel(nextLevel);
     setHintsUsed((h) => h + 1);
-    if (currentDrill.hintAr) {
-      voiceCoach.speak(currentDrill.hintAr, true);
+    if (voiceCoachEnabled) {
+      voicePlayer.play('hint_prompt', true);
     }
   };
 
@@ -271,7 +280,15 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
       soundEngine.playHmm();
       if (voiceCoachEnabled) {
-        voiceCoach.speak(evalResult.feedbackAr, true);
+        const isStalemate = new Chess(evalResult.previewFen).isStalemate();
+        const retryKey: AudioKey = isStalemate
+          ? 'retry_stalemate'
+          : evalResult.dangerArrow
+          ? 'retry_danger'
+          : evalResult.feedbackAr.includes('أثمن')
+          ? 'retry_suboptimal'
+          : 'retry_better';
+        voicePlayer.play(retryKey);
       }
 
       schedule(() => {
@@ -306,6 +323,9 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
     if (!evalResult.completedDrill) {
       setIsBusy(true);
+      if (voiceCoachEnabled) {
+        voicePlayer.play('step_good');
+      }
       schedule(() => {
         if (evalResult.opponentReply) {
           const afterReplyFen = applyOpponentReply(
@@ -332,6 +352,9 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
     const isLastDrill = drillIdx + 1 >= totalDrills;
     if (!isLastDrill) {
+      if (voiceCoachEnabled) {
+        voicePlayer.play(getPraiseAudioKey(drillIdx));
+      }
       schedule(() => {
         loadDrillListAtIndex(activeDrills, drillIdx + 1);
       }, 700);
@@ -349,7 +372,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
         const gems = 8 + stars * 3;
         soundEngine.playVictory();
         if (voiceCoachEnabled) {
-          voiceCoach.speak('أحسنت يا بطل! أتممت الدرس بنجاح!');
+          voicePlayer.play(lesson.order === 6 ? 'rank_complete' : 'lesson_complete');
         }
         onLessonCompleted(lesson, stars, gems, totalMistakes);
       }
@@ -358,6 +381,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
   const handleMoveAttempt = (from: Square, to: Square) => {
     if (isBusy || lessonCompleted || pendingPromotion) return;
+    voicePlayer.stop();
 
     // If this drill uses the visual Pawn Promotion picker, pause on 8th rank so child picks Queen or Rook!
     if (currentDrill.requirePromotionPicker && to[1] === '8') {
@@ -404,7 +428,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
           <button
             type="button"
             onClick={() => {
-              voiceCoach.stop();
+              voicePlayer.stop();
               onBackToMap();
             }}
             aria-label="العودة للخريطة"
@@ -511,7 +535,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
               <button
                 type="button"
                 data-testid="academy-speak-btn"
-                onClick={() => voiceCoach.speak(currentDrill.instructionAr, true)}
+                onClick={() => voicePlayer.play(currentAudioKey, true)}
                 aria-label="استمع لتعليمات التدريب"
                 className="min-h-[44px] min-w-[44px] rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 transition-colors"
               >

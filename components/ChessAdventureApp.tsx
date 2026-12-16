@@ -18,7 +18,7 @@ import {
   type AcademyLesson,
 } from '@/src/data/curriculum';
 import { soundEngine } from '@/lib/sound-effects';
-import { voiceCoach } from '@/lib/voice-coach';
+import { voicePlayer } from '@/src/utils/voicePlayer';
 import {
   createInitialProgress,
   createInitialSettings,
@@ -70,7 +70,7 @@ export const ChessAdventureApp: React.FC = () => {
       setSettings(loadedSettings);
       setTelemetry(loadedTelemetry);
       soundEngine.setEnabled(loadedSettings.soundEnabled);
-      voiceCoach.setEnabled(loadedSettings.voiceCoachEnabled);
+      voicePlayer.setEnabled(loadedSettings.voiceCoachEnabled);
       setTodayDateStr(new Date().toISOString().slice(0, 10));
 
       const params = new URLSearchParams(window.location.search);
@@ -91,7 +91,7 @@ export const ChessAdventureApp: React.FC = () => {
     if (!hydrated) return;
     saveSettings(settings);
     soundEngine.setEnabled(settings.soundEnabled);
-    voiceCoach.setEnabled(settings.voiceCoachEnabled);
+    voicePlayer.setEnabled(settings.voiceCoachEnabled);
   }, [settings, hydrated]);
 
   useEffect(() => {
@@ -119,7 +119,7 @@ export const ChessAdventureApp: React.FC = () => {
 
   const handleTabChange = (tab: AppTab) => {
     soundEngine.playSelect();
-    voiceCoach.stop();
+    voicePlayer.stop();
     setShowPlayground(false);
     setActivePuzzle(null);
     setActiveAcademyLesson(null);
@@ -287,7 +287,7 @@ export const ChessAdventureApp: React.FC = () => {
     setActiveAcademyLesson(null);
     setShowPlayground(false);
     soundEngine.setEnabled(fresh.settings.soundEnabled);
-    voiceCoach.setEnabled(fresh.settings.voiceCoachEnabled);
+    voicePlayer.setEnabled(fresh.settings.voiceCoachEnabled);
   };
 
   const nextAcademyLesson = activeAcademyLesson
@@ -331,7 +331,7 @@ export const ChessAdventureApp: React.FC = () => {
             onLessonCompleted={handleAcademyLessonCompleted}
             onNextLesson={handleNextAcademyLesson}
             onBackToMap={() => {
-              voiceCoach.stop();
+              voicePlayer.stop();
               setActiveAcademyLesson(null);
             }}
           />
@@ -417,7 +417,7 @@ export const ChessAdventureApp: React.FC = () => {
         <PiecePlaygroundModal
           showCoordinates={settings.showCoordinates}
           onClose={() => {
-            voiceCoach.stop();
+            voicePlayer.stop();
             setShowPlayground(false);
           }}
         />
