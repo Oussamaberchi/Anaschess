@@ -9,6 +9,9 @@ export function PwaProvider() {
     const registerSw = () => {
       navigator.serviceWorker
         .register('/sw.js', { scope: '/' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
         .catch(() => {
           // Ignore registration errors in restricted preview/private contexts
         });

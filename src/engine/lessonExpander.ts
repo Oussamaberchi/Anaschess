@@ -798,7 +798,14 @@ function generateMultiTargetCleanupDrill(
       }
 
       // Prefer targets whose intermediate squares don't overlap future or existing targets
-      const shuffled = candidates.sort(() => rng() - 0.5);
+      // Use deterministic Fisher-Yates shuffle so Node SSR and all browser JS engines match bit-for-bit
+      const shuffled = [...candidates];
+      for (let idx = shuffled.length - 1; idx > 0; idx--) {
+        const swapIdx = Math.floor(rng() * (idx + 1));
+        const tmp = shuffled[idx];
+        shuffled[idx] = shuffled[swapIdx];
+        shuffled[swapIdx] = tmp;
+      }
       let chosen: Square | null = null;
       for (const cand of shuffled) {
         const midSquares = squaresBetween(cur, cand);
