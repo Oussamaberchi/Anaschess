@@ -137,6 +137,8 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
   const timersRef = useRef<number[]>([]);
   const completedReportedRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const transitionTokenRef = useRef(0);
 
   const clearTimers = useCallback(() => {
     for (const t of timersRef.current) {
@@ -151,8 +153,23 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     return id;
   }, []);
 
+  const waitBreathingPause = useCallback(
+    (ms: number, token: number) =>
+      new Promise<void>((resolve) => {
+        if (transitionTokenRef.current !== token || !isMountedRef.current) {
+          resolve();
+          return;
+        }
+        schedule(() => resolve(), ms);
+      }),
+    [schedule]
+  );
+
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
+      transitionTokenRef.current += 1;
       clearTimers();
       voicePlayer.stop();
     };
@@ -246,7 +263,6 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     }, 180);
     return () => {
       window.clearTimeout(t);
-      voicePlayer.stop();
     };
   }, [
     currentDrill.id,
@@ -285,6 +301,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
   const loadDrillListAtIndex = useCallback(
     (drillsList: AcademyDrill[], nextIdx: number) => {
+      transitionTokenRef.current += 1;
       clearTimers();
       const targetDrill = drillsList[nextIdx % drillsList.length];
       setDrillIdx(nextIdx);
@@ -324,11 +341,13 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
   const handleRestartCurrentDrill = () => {
     soundEngine.playSelect();
+    voicePlayer.stop();
     loadDrillListAtIndex(activeDrills, drillIdx);
   };
 
   const handleRestartLesson = () => {
     soundEngine.playSelect();
+    voicePlayer.stop();
     completedReportedRef.current = false;
     setLessonCompleted(false);
     setBossFailed(false);
@@ -344,6 +363,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   const handleNewProceduralSession = (nextPiece?: PieceSymbol) => {
     if (!lesson.proceduralMode) return;
     soundEngine.playSelect();
+    voicePlayer.stop();
     const nextSeed = sessionSeed + 1;
     const pieceToUse = nextPiece ?? selectedProceduralPiece;
     const nextDrills = generateProceduralSession({
@@ -472,10 +492,14 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
     if (!evalResult.completedDrill) {
       setIsBusy(true);
-      if (voiceCoachEnabled) {
-        voicePlayer.play('step_good');
-      }
-      schedule(() => {
+      const token = transitionTokenRef.current;
+      void (async () => {
+        if (voiceCoachEnabled) {
+          await voicePlayer.playVoiceAndWait('step_good');
+        }
+        await waitBreathingPause(350, token);
+        if (transitionTokenRef.current !== token || !isMountedRef.current) return;
+
         if (evalResult.opponentReply) {
           const afterReplyFen = applyOpponentReply(
             evalResult.afterPlayerFen,
@@ -490,28 +514,33 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
         }
         setStepIndex(evalResult.nextStepIndex);
         setIsBusy(false);
-      }, 360);
+      })();
       return;
     }
 
-    // Drill completed!
+    // Drill completed! Lock board cleanly while winning praise finishes playing.
     setIsBusy(true);
     setDrillSolvedFlash(true);
     soundEngine.playStar();
 
     const isLastDrill = drillIdx + 1 >= totalDrills;
+    const token = transitionTokenRef.current;
+
     if (!isLastDrill) {
-      if (voiceCoachEnabled) {
-        voicePlayer.play(getPraiseAudioKey(drillIdx));
-      }
-      schedule(() => {
+      void (async () => {
+        if (voiceCoachEnabled) {
+          await voicePlayer.playVoiceAndWait(getPraiseAudioKey(drillIdx));
+        }
+        await waitBreathingPause(350, token);
+        if (transitionTokenRef.current !== token || !isMountedRef.current) return;
         loadDrillListAtIndex(activeDrills, drillIdx + 1);
-      }, 700);
+      })();
       return;
     }
 
     // Entire lesson or Boss Challenge completed! Show inline seamless completion card (no modal)
     schedule(() => {
+      if (transitionTokenRef.current !== token || !isMountedRef.current) return;
       setDrillSolvedFlash(false);
       setLessonCompleted(true);
       setIsBusy(false);
@@ -545,7 +574,16 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   };
 
   const handleMoveAttempt = (from: Square, to: Square) => {
-    if (introDemoActive || isBusy || lessonCompleted || bossFailed || pendingPromotion) return;
+    if (
+      introDemoActive ||
+      isBusy ||
+      drillSolvedFlash ||
+      lessonCompleted ||
+      bossFailed ||
+      pendingPromotion
+    ) {
+      return;
+    }
     voicePlayer.stop();
 
     // If this drill uses the visual Pawn Promotion picker, pause on 8th rank so child picks Queen or Rook!
@@ -1020,7 +1058,10 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
                   <button
                     type="button"
                     data-testid="academy-next-lesson-btn"
-                    onClick={onNextLesson}
+                    onClick={() => {
+                      voicePlayer.stop();
+                      onNextLesson();
+                    }}
                     className="flex-1 min-h-[52px] px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-emerald-800 flex items-center justify-center gap-2 transition-all"
                   >
                     <span>{isBossLesson ? 'الرتبة التالية' : 'الدرس التالي'}</span>
@@ -1039,7 +1080,10 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
               <button
                 type="button"
-                onClick={onBackToMap}
+                onClick={() => {
+                  voicePlayer.stop();
+                  onBackToMap();
+                }}
                 className="min-h-[52px] px-5 rounded-2xl bg-amber-100 hover:bg-amber-200 border-b-4 border-amber-300 active:translate-y-0.5 text-amber-950 font-extrabold text-sm transition-all"
               >
                 الأكاديمية
@@ -1052,7 +1096,14 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
             <ChessBoard
               fen={displayedFen}
               playerColor="w"
-              interactive={!introDemoActive && !isBusy && !pendingPromotion}
+              interactive={
+                !introDemoActive &&
+                !isBusy &&
+                !drillSolvedFlash &&
+                !lessonCompleted &&
+                !bossFailed &&
+                !pendingPromotion
+              }
               showCoordinates={showCoordinates}
               visionHelperEnabled={visionHelperEnabled && showLegalDots}
               showLegalDots={showLegalDots}

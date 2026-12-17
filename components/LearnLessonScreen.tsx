@@ -77,15 +77,19 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
   );
   const story = PIECE_STORIES[stage.piece];
 
-  // Auto-play pre-generated Arabic instruction clip for pre-reader 5-year-olds
-  const stageAudioKey = getPieceInstructionAudioKey(stage.piece);
+  // Stop voice only when leaving the screen completely
   useEffect(() => {
-    if (!voiceCoachEnabled) return;
-    voicePlayer.play(stageAudioKey);
     return () => {
       voicePlayer.stop();
     };
-  }, [voiceCoachEnabled, showStoryIntro, stageAudioKey]);
+  }, []);
+
+  // Auto-play pre-generated Arabic instruction clip for pre-reader 5-year-olds
+  const stageAudioKey = getPieceInstructionAudioKey(stage.piece);
+  useEffect(() => {
+    if (!voiceCoachEnabled || state.completed) return;
+    voicePlayer.play(stageAudioKey);
+  }, [voiceCoachEnabled, showStoryIntro, stageAudioKey, state.completed]);
 
   const targetMetrics = useMemo(() => {
     const total =
@@ -201,6 +205,7 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
 
   const handleRestart = () => {
     soundEngine.playSelect();
+    voicePlayer.stop();
     setState(createInitialLearnState(stage));
     setHistory([]);
     setConsecutiveWrong(0);
@@ -535,7 +540,10 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
                 <button
                   type="button"
                   data-testid="learn-next-btn"
-                  onClick={onNextStage}
+                  onClick={() => {
+                    voicePlayer.stop();
+                    onNextStage();
+                  }}
                   className="flex-1 min-h-[50px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-emerald-800 flex items-center justify-center gap-2 transition-all"
                 >
                   <span>التالي</span>
@@ -544,7 +552,10 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={onBackToMap}
+                  onClick={() => {
+                    voicePlayer.stop();
+                    onBackToMap();
+                  }}
                   className="flex-1 min-h-[50px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-emerald-800 flex items-center justify-center gap-2 transition-all"
                 >
                   <span>العودة للخريطة</span>
@@ -561,7 +572,10 @@ export const LearnLessonScreen: React.FC<LearnLessonScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={onBackToMap}
+                onClick={() => {
+                  voicePlayer.stop();
+                  onBackToMap();
+                }}
                 className="min-h-[50px] px-4 rounded-2xl bg-amber-100 hover:bg-amber-200 border-b-4 border-amber-300 active:translate-y-0.5 text-amber-950 font-extrabold text-sm transition-all"
               >
                 الخريطة

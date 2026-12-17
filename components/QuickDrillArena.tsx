@@ -7,6 +7,7 @@ import type { PlayerProgress, PlayerSettings, PuzzleLevel } from '@/lib/chess-ty
 import { getDrillPool } from '@/lib/curriculum';
 import { evaluateBlunderGuard, hasMissedFreeCapture } from '@/lib/chess-helpers';
 import { soundEngine } from '@/lib/sound-effects';
+import { getPraiseAudioKey } from '@/src/data/audioManifest';
 import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessBoard } from './ChessBoard';
 
@@ -68,6 +69,7 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
   }, [settings.voiceCoachEnabled]);
 
   const advanceNextDrill = () => {
+    voicePlayer.stop();
     const nextIdx = (drillIdx + 1) % drillPool.length;
     const nextPuzzle = drillPool[nextIdx];
     setDrillIdx(nextIdx);
@@ -135,6 +137,9 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
     setLastMove({ from, to });
     setSolved(true);
     setFeedback('ممتاز! إجابة سريعة وذكية (+3 جواهر)');
+    if (settings.voiceCoachEnabled) {
+      voicePlayer.play(getPraiseAudioKey(drillIdx));
+    }
 
     onDrillAttemptTelemetry({
       puzzle: currentPuzzle,
