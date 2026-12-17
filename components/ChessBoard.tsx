@@ -28,6 +28,8 @@ export interface ChessBoardProps {
   suboptimalSquare?: Square | null;
   /** Red attack arrow from a defending enemy piece to an unsafe target square */
   attackArrow?: { from: Square; to: Square } | null;
+  /** Translucent emerald/gold demo arrow for the Show-Then-Do lesson intro preview */
+  demoArrow?: { from: Square; to: Square } | null;
   onMoveAttempt: (from: Square, to: Square) => void;
   onPieceSelect?: (square: Square) => void;
   onIllegalCheckClick?: () => void;
@@ -50,6 +52,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   dangerSquares = [],
   suboptimalSquare = null,
   attackArrow = null,
+  demoArrow = null,
   onMoveAttempt,
   onPieceSelect,
   onIllegalCheckClick,
@@ -412,6 +415,97 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
               strokeWidth="4"
               strokeLinejoin="round"
               opacity="0.96"
+            />
+          </svg>
+        );
+      })()}
+
+      {/* Translucent Emerald/Gold Demo Arrow Overlay (Show-Then-Do Intro Preview) */}
+      {demoArrow && (() => {
+        const fromCol = FILES.indexOf(demoArrow.from[0] as (typeof FILES)[number]);
+        const fromRow = RANKS.indexOf(demoArrow.from[1] as (typeof RANKS)[number]);
+        const toCol = FILES.indexOf(demoArrow.to[0] as (typeof FILES)[number]);
+        const toRow = RANKS.indexOf(demoArrow.to[1] as (typeof RANKS)[number]);
+        if (fromCol < 0 || fromRow < 0 || toCol < 0 || toRow < 0) return null;
+
+        const x1 = (fromCol + 0.5) * 100;
+        const y1 = (fromRow + 0.5) * 100;
+        const x2 = (toCol + 0.5) * 100;
+        const y2 = (toRow + 0.5) * 100;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        const startX = x1 + ux * 16;
+        const startY = y1 + uy * 16;
+        const tipX = x2 - ux * 8;
+        const tipY = y2 - uy * 8;
+        const shaftEndX = tipX - ux * 30;
+        const shaftEndY = tipY - uy * 30;
+        const px = -uy;
+        const py = ux;
+        const headLeftX = shaftEndX + px * 24;
+        const headLeftY = shaftEndY + py * 24;
+        const headRightX = shaftEndX - px * 24;
+        const headRightY = shaftEndY - py * 24;
+
+        return (
+          <svg
+            data-testid="demo-intro-arrow"
+            data-from={demoArrow.from}
+            data-to={demoArrow.to}
+            viewBox="0 0 800 800"
+            className="absolute inset-1.5 sm:inset-2.5 w-[calc(100%-0.75rem)] sm:w-[calc(100%-1.25rem)] h-[calc(100%-0.75rem)] sm:h-[calc(100%-1.25rem)] pointer-events-none z-30"
+          >
+            <circle
+              cx={x1}
+              cy={y1}
+              r="34"
+              fill="#F59E0B"
+              fillOpacity="0.28"
+              stroke="#F59E0B"
+              strokeWidth="6"
+              strokeOpacity="0.85"
+            />
+            <circle
+              cx={x2}
+              cy={y2}
+              r="38"
+              fill="#10B981"
+              fillOpacity="0.22"
+              stroke="#10B981"
+              strokeWidth="7"
+              strokeDasharray="14 10"
+              strokeOpacity="0.9"
+            />
+            <line
+              x1={startX}
+              y1={startY}
+              x2={shaftEndX}
+              y2={shaftEndY}
+              stroke="#10B981"
+              strokeWidth="24"
+              strokeLinecap="round"
+              opacity="0.78"
+            />
+            <line
+              x1={startX}
+              y1={startY}
+              x2={shaftEndX}
+              y2={shaftEndY}
+              stroke="#FDE68A"
+              strokeWidth="8"
+              strokeLinecap="round"
+              opacity="0.75"
+            />
+            <polygon
+              points={`${tipX},${tipY} ${headLeftX},${headLeftY} ${headRightX},${headRightY}`}
+              fill="#10B981"
+              stroke="#FEF3C7"
+              strokeWidth="5"
+              strokeLinejoin="round"
+              opacity="0.9"
             />
           </svg>
         );

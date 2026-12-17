@@ -5,6 +5,7 @@ import {
   RANK3_LESSONS,
   RANK4_LESSONS,
   RANK5_LESSONS,
+  RANK_BOSS_LESSONS,
   type AcademyDrill,
   type AcademyLesson,
   type DrillMove,
@@ -461,6 +462,24 @@ function runValidation() {
         } else {
           perRankStats[group.rankId].failed++;
         }
+      }
+    }
+  }
+
+  for (const boss of Object.values(RANK_BOSS_LESSONS)) {
+    for (const drill of boss.drills) {
+      handcraftedTotal++;
+      const beforeCount = handcraftedFailures.length;
+      validateDrill(
+        `Boss / ${boss.id}`,
+        boss.rankId,
+        boss.id,
+        drill,
+        handcraftedIds,
+        handcraftedFailures
+      );
+      if (handcraftedFailures.length === beforeCount) {
+        handcraftedPassed++;
       }
     }
   }

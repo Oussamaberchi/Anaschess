@@ -309,11 +309,13 @@ export const ChessAdventureApp: React.FC = () => {
     setActivePuzzle(CURRICULUM_PUZZLES[activePuzzleIndex + 1]);
   };
 
+  const maxTotalStars = ALL_ACADEMY_LESSONS.length * 3 + CURRICULUM_PUZZLES.length * 3;
+
   return (
     <div className="min-h-[100dvh] w-full flex flex-col overflow-x-clip">
       <TopHud
         totalStars={totalStars}
-        maxStars={216}
+        maxStars={maxTotalStars}
         gems={progress.gems}
         soundEnabled={settings.soundEnabled}
         onToggleSound={handleToggleSound}

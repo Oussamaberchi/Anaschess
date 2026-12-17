@@ -73,10 +73,16 @@ export type ProceduralMode =
 export interface AcademyLesson {
   id: string;
   rankId: RankId;
-  order: number; // 1..6 within rank
+  order: number; // 1..7 within rank (7 = Rank Boss Challenge)
   titleAr: string;
   subtitleAr: string;
   focusPiece?: PieceSymbol;
+  /** Short Arabic caption displayed during the 2.5s Show-Then-Do Intro Demo before Drill 1 */
+  introDemoCaptionAr?: string;
+  /** True for the 7th Golden Crown Boss Challenge node at the end of every Rank */
+  isBoss?: boolean;
+  /** Live hearts count for Boss Challenges (defaults to 3) */
+  bossHearts?: number;
   /** True when the lesson is a starter stub to be expanded with additional drills */
   isStub?: boolean;
   /** True for Rank 6 infinite procedural practice nodes */

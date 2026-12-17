@@ -9,6 +9,10 @@ import { RANK3_LESSONS as RAW_RANK3_LESSONS } from './rank3_rules_check';
 import { RANK4_LESSONS as RAW_RANK4_LESSONS } from './rank4_checkmates';
 import { RANK5_LESSONS as RAW_RANK5_LESSONS } from './rank5_tactics';
 import { generateProceduralSession } from '../../engine/proceduralDrills';
+import {
+  buildRankBossLesson,
+  expandLessonToTenDrills,
+} from '../../engine/lessonExpander';
 
 export * from './types';
 
@@ -25,29 +29,34 @@ export function resolveDrillAudioKey(drill: AcademyDrill, lessonId?: string): Au
   if (id === 'r1-l1-d2' || id === 'r1-l1-d5') return 'rook_path';
   if (id === 'r1-l1-d3') return 'capture_free';
   if (id === 'r1-l1-d4') return 'safe_attack';
+  if (id.startsWith('r1-l1-') || lessonId === 'r1-l1') return 'rook_path';
 
   if (id === 'r1-l2-d1' || id === 'r1-l2-d2' || id === 'r1-l2-d3') return 'bishop_diag';
   if (id === 'r1-l2-d4') return 'capture_free';
   if (id === 'r1-l2-d5') return 'capture_best';
+  if (id.startsWith('r1-l2-') || lessonId === 'r1-l2') return 'bishop_diag';
 
   if (id === 'r1-l3-d1' || id === 'r1-l3-d2' || id === 'r1-l3-d5') return 'queen_move';
   if (id === 'r1-l3-d3') return 'capture_free';
   if (id === 'r1-l3-d4') return 'safe_attack';
+  if (id.startsWith('r1-l3-') || lessonId === 'r1-l3') return 'queen_move';
 
-  if (id.startsWith('r1-l4-')) return 'king_safe';
+  if (id.startsWith('r1-l4-') || lessonId === 'r1-l4') return 'king_safe';
 
   if (id === 'r1-l5-d1' || id === 'r1-l5-d2') return 'pawn_advance';
   if (id === 'r1-l5-d3' || id === 'r1-l5-d4') return 'pawn_capture';
   if (id === 'r1-l5-d5') return 'pawn_promote';
+  if (id.startsWith('r1-l5-') || lessonId === 'r1-l5') return 'pawn_capture';
 
-  if (id.startsWith('r1-l6-')) return 'knight_jump';
+  if (id.startsWith('r1-l6-') || lessonId === 'r1-l6') return 'knight_jump';
 
   // Rank 2 captures & piece values
-  if (id.startsWith('r2-l1-') || id === 'r2-l6-d1') return 'capture_free';
-  if (id.startsWith('r2-l2-') || id === 'r2-l6-d2') return 'capture_best';
-  if (id.startsWith('r2-l3-') || id === 'r2-l6-d3') return 'safe_attack';
-  if (id.startsWith('r2-l4-') || id === 'r2-l6-d4') return 'escape_danger';
-  if (id.startsWith('r2-l5-') || id === 'r2-l6-d5') return 'defend_piece';
+  if (id.startsWith('r2-l1-') || id === 'r2-l6-d1' || lessonId === 'r2-l1') return 'capture_free';
+  if (id.startsWith('r2-l2-') || id === 'r2-l6-d2' || lessonId === 'r2-l2') return 'capture_best';
+  if (id.startsWith('r2-l3-') || id === 'r2-l6-d3' || lessonId === 'r2-l3') return 'safe_attack';
+  if (id.startsWith('r2-l4-') || id === 'r2-l6-d4' || lessonId === 'r2-l4') return 'escape_danger';
+  if (id.startsWith('r2-l5-') || id === 'r2-l6-d5' || lessonId === 'r2-l5') return 'defend_piece';
+  if (id.startsWith('r2-l6-') || lessonId === 'r2-l6') return 'capture_best';
 
   // Rank 3 check & special rules
   if (id.startsWith('r3-l1-') || lessonId === 'r3-l1') return 'give_check';
@@ -80,11 +89,28 @@ function withAudioKeys(lessons: AcademyLesson[]): AcademyLesson[] {
   }));
 }
 
-export const RANK1_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK1_LESSONS);
-export const RANK2_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK2_LESSONS);
-export const RANK3_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK3_LESSONS);
-export const RANK4_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK4_LESSONS);
-export const RANK5_LESSONS: AcademyLesson[] = withAudioKeys(RAW_RANK5_LESSONS);
+// Pre-seed globalUsedFens with all 150 handcrafted Stages 1–5 so Stages 6–10 never duplicate any FEN
+const GLOBAL_USED_FENS = new Set<string>(
+  [
+    ...RAW_RANK1_LESSONS,
+    ...RAW_RANK2_LESSONS,
+    ...RAW_RANK3_LESSONS,
+    ...RAW_RANK4_LESSONS,
+    ...RAW_RANK5_LESSONS,
+  ].flatMap((lesson) => lesson.drills.map((d) => d.fen))
+);
+
+function expandRankLessons(rawLessons: AcademyLesson[]): AcademyLesson[] {
+  return withAudioKeys(
+    rawLessons.map((lesson) => expandLessonToTenDrills(lesson, GLOBAL_USED_FENS))
+  );
+}
+
+export const RANK1_LESSONS: AcademyLesson[] = expandRankLessons(RAW_RANK1_LESSONS);
+export const RANK2_LESSONS: AcademyLesson[] = expandRankLessons(RAW_RANK2_LESSONS);
+export const RANK3_LESSONS: AcademyLesson[] = expandRankLessons(RAW_RANK3_LESSONS);
+export const RANK4_LESSONS: AcademyLesson[] = expandRankLessons(RAW_RANK4_LESSONS);
+export const RANK5_LESSONS: AcademyLesson[] = expandRankLessons(RAW_RANK5_LESSONS);
 
 function buildMasteryMixDrills(): AcademyDrill[] {
   return [
@@ -93,16 +119,20 @@ function buildMasteryMixDrills(): AcademyDrill[] {
     RANK4_LESSONS[1].drills[0],
     RANK5_LESSONS[1].drills[0],
     RANK5_LESSONS[3].drills[0],
-  ];
+  ].map((d, i) => ({
+    ...d,
+    id: `r6-l5-d${i + 1}`,
+  }));
 }
 
-export const RANK6_LESSONS: AcademyLesson[] = [
+export const RANK6_LESSONS: AcademyLesson[] = withAudioKeys([
   {
     id: 'r6-l1',
     rankId: 6,
     order: 1,
     titleAr: 'صيد النجوم العشوائي',
     subtitleAr: 'اختر أي قطعة وتدرّب على 5 نجوم متجددة في كل جلسة',
+    introDemoCaptionAr: 'شاهد هدف النجمة ثم اختر قطعتك المفضلة لاصطيادها!',
     focusPiece: 'r',
     isEndless: true,
     proceduralMode: 'star_hunt',
@@ -115,6 +145,7 @@ export const RANK6_LESSONS: AcademyLesson[] = [
     order: 2,
     titleAr: 'أكل القطعة الأثمن',
     subtitleAr: 'وضعيات مقارنة قيمة عشوائية متجددة في كل جولة',
+    introDemoCaptionAr: 'قارن القطع واختر دائماً القطعة الأعلى قيمة بأمان!',
     focusPiece: 'q',
     isEndless: true,
     proceduralMode: 'best_value',
@@ -127,6 +158,7 @@ export const RANK6_LESSONS: AcademyLesson[] = [
     order: 3,
     titleAr: 'الهروب من الكش العشوائي',
     subtitleAr: 'أنقذ ملكك من الكش في وضعيات متجددة بلا توقف',
+    introDemoCaptionAr: 'ملكك في كش! حركه فوراً إلى المربع الآمن.',
     focusPiece: 'k',
     isEndless: true,
     proceduralMode: 'escape_check',
@@ -139,6 +171,7 @@ export const RANK6_LESSONS: AcademyLesson[] = [
     order: 4,
     titleAr: 'تحدي الحصان الجائع',
     subtitleAr: 'سلسلة قفزتين بالحصان لاصطياد الأهداف المتجددة',
+    introDemoCaptionAr: 'قفزتان متتاليتان بحرف L لالتقاط النجمتين!',
     focusPiece: 'n',
     isEndless: true,
     proceduralMode: 'hungry_knight',
@@ -151,6 +184,7 @@ export const RANK6_LESSONS: AcademyLesson[] = [
     order: 5,
     titleAr: 'تحدي المات والتكتيك',
     subtitleAr: 'مزيج سريع من الكش مات والشوكات والتثبيت للأبطال',
+    introDemoCaptionAr: 'اعثر على النقلة الفائزة بين الكش مات والتكتيكات!',
     focusPiece: 'b',
     isEndless: true,
     endlessFilter: 'tactics',
@@ -162,13 +196,23 @@ export const RANK6_LESSONS: AcademyLesson[] = [
     order: 6,
     titleAr: 'ماراثون الملك الخارق',
     subtitleAr: 'جلسات متجددة تجمع كل التحديات العشوائية للأبطال',
+    introDemoCaptionAr: 'جولة متنوعة تختبر كل مهاراتك الشطرنجية!',
     focusPiece: 'k',
     isEndless: true,
     proceduralMode: 'mixed_all',
     endlessFilter: 'all',
     drills: generateProceduralSession({ mode: 'mixed_all', seed: 6, count: 5 }),
   },
-];
+]);
+
+export const RANK_BOSS_LESSONS: Record<RankId, AcademyLesson> = {
+  1: withAudioKeys([buildRankBossLesson(1, RANK1_LESSONS)])[0],
+  2: withAudioKeys([buildRankBossLesson(2, RANK2_LESSONS)])[0],
+  3: withAudioKeys([buildRankBossLesson(3, RANK3_LESSONS)])[0],
+  4: withAudioKeys([buildRankBossLesson(4, RANK4_LESSONS)])[0],
+  5: withAudioKeys([buildRankBossLesson(5, RANK5_LESSONS)])[0],
+  6: withAudioKeys([buildRankBossLesson(6, RANK6_LESSONS)])[0],
+};
 
 export const ACADEMY_RANKS: AcademyRank[] = [
   {
@@ -182,7 +226,7 @@ export const ACADEMY_RANKS: AcademyRank[] = [
     nodeBg: 'bg-emerald-500',
     nodeBorder: 'border-emerald-700',
     badgeBg: 'bg-emerald-100 text-emerald-950',
-    lessons: RANK1_LESSONS,
+    lessons: [...RANK1_LESSONS, RANK_BOSS_LESSONS[1]],
   },
   {
     id: 2,
@@ -195,7 +239,7 @@ export const ACADEMY_RANKS: AcademyRank[] = [
     nodeBg: 'bg-sky-500',
     nodeBorder: 'border-sky-700',
     badgeBg: 'bg-sky-100 text-sky-950',
-    lessons: RANK2_LESSONS,
+    lessons: [...RANK2_LESSONS, RANK_BOSS_LESSONS[2]],
   },
   {
     id: 3,
@@ -208,7 +252,7 @@ export const ACADEMY_RANKS: AcademyRank[] = [
     nodeBg: 'bg-teal-500',
     nodeBorder: 'border-teal-700',
     badgeBg: 'bg-teal-100 text-teal-950',
-    lessons: RANK3_LESSONS,
+    lessons: [...RANK3_LESSONS, RANK_BOSS_LESSONS[3]],
   },
   {
     id: 4,
@@ -221,7 +265,7 @@ export const ACADEMY_RANKS: AcademyRank[] = [
     nodeBg: 'bg-amber-500',
     nodeBorder: 'border-amber-700',
     badgeBg: 'bg-amber-100 text-amber-950',
-    lessons: RANK4_LESSONS,
+    lessons: [...RANK4_LESSONS, RANK_BOSS_LESSONS[4]],
   },
   {
     id: 5,
@@ -234,7 +278,7 @@ export const ACADEMY_RANKS: AcademyRank[] = [
     nodeBg: 'bg-violet-500',
     nodeBorder: 'border-violet-700',
     badgeBg: 'bg-violet-100 text-violet-950',
-    lessons: RANK5_LESSONS,
+    lessons: [...RANK5_LESSONS, RANK_BOSS_LESSONS[5]],
   },
   {
     id: 6,
@@ -247,7 +291,7 @@ export const ACADEMY_RANKS: AcademyRank[] = [
     nodeBg: 'bg-rose-500',
     nodeBorder: 'border-rose-700',
     badgeBg: 'bg-rose-100 text-rose-950',
-    lessons: RANK6_LESSONS,
+    lessons: [...RANK6_LESSONS, RANK_BOSS_LESSONS[6]],
   },
 ];
 

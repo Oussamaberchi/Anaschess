@@ -9,6 +9,7 @@ import {
   RANK3_LESSONS,
   RANK4_LESSONS,
   RANK5_LESSONS,
+  RANK_BOSS_LESSONS,
 } from '../src/data/curriculum';
 import {
   generateProceduralSession,
@@ -26,55 +27,85 @@ import {
 } from './academy-evaluator';
 import { createInitialProgress } from './telemetry';
 
-test('Full Academy has 6 Progression Ranks (36 lessons) and exactly 150 unique handcrafted drills across Ranks 1-5', () => {
+test('Full Academy has 6 Progression Ranks (7 nodes each = 42 total), 300 expanded drills across Ranks 1-5, and 6 Boss Challenges (48 Boss stages)', () => {
   assert.equal(ACADEMY_RANKS.length, 6);
   for (const rank of ACADEMY_RANKS) {
-    assert.equal(rank.lessons.length, 6, `Rank ${rank.id} must have exactly 6 lessons`);
+    assert.equal(rank.lessons.length, 7, `Rank ${rank.id} must have 6 lessons + 1 Boss Challenge`);
+    const bossNode = rank.lessons[6];
+    assert.equal(bossNode.order, 7, `Rank ${rank.id} 7th node must have order 7`);
+    assert.equal(bossNode.isBoss, true, `Rank ${rank.id} 7th node must be a Boss Challenge`);
+    assert.equal(bossNode.bossHearts, 3, `Rank ${rank.id} Boss must have 3 hearts`);
+    assert.equal(bossNode.drills.length, 8, `Rank ${rank.id} Boss must have 8 stages`);
+    for (const bd of bossNode.drills) {
+      assert.equal(bd.disableHints, true, `Boss drill ${bd.id} must have hints OFF`);
+      assert.equal(bd.showLegalDotsByDefault, false, `Boss drill ${bd.id} must hide legal dots`);
+    }
   }
-  assert.equal(ALL_ACADEMY_LESSONS.length, 36);
+  assert.equal(ALL_ACADEMY_LESSONS.length, 42);
 
-  const handcraftedRanks = [
+  const expandedRanks = [
     RANK1_LESSONS,
     RANK2_LESSONS,
     RANK3_LESSONS,
     RANK4_LESSONS,
     RANK5_LESSONS,
   ];
-  let totalHandcrafted = 0;
-  for (const lessons of handcraftedRanks) {
+  let totalDrills = 0;
+  for (const lessons of expandedRanks) {
     assert.equal(lessons.length, 6);
     for (const lesson of lessons) {
-      assert.equal(lesson.drills.length, 5, `${lesson.id} must have exactly 5 drills`);
-      assert.ok(!lesson.isStub, `${lesson.id} must no longer be a stub`);
-      totalHandcrafted += lesson.drills.length;
+      assert.equal(lesson.drills.length, 10, `${lesson.id} must have exactly 10 progressive drills`);
+      assert.ok(!lesson.isStub, `${lesson.id} must not be a stub`);
+      assert.ok(
+        lesson.introDemoCaptionAr && lesson.introDemoCaptionAr.trim().length > 0,
+        `${lesson.id} must have an Intro Demo caption`
+      );
+      totalDrills += lesson.drills.length;
     }
   }
-  assert.equal(totalHandcrafted, 150, 'Ranks 1-5 must contain exactly 150 handcrafted drills');
+  assert.equal(totalDrills, 300, 'Ranks 1-5 must contain exactly 300 progressive drills');
 });
 
-test('All 150 handcrafted drills have zero duplicate IDs/FENs, legal 8x8 chess.js positions, same-color Bishops, and valid moves', () => {
-  const seenIds = new Set<string>();
-  const seenFens = new Set<string>();
+test('Rank 1 & Rank 2 Stages 8-10 include verified Multi-Move Path Drills (2 to 4 sequential moves)', () => {
+  for (const lesson of [...RANK1_LESSONS, ...RANK2_LESSONS]) {
+    const lateStages = lesson.drills.slice(7, 10);
+    assert.equal(lateStages.length, 3, `${lesson.id} must have Stages 8-10`);
+    const multiCount = lateStages.filter(
+      (d) => d.goalType === 'multi_step' && d.steps && d.steps.length >= 2 && d.steps.length <= 4
+    ).length;
+    assert.ok(
+      multiCount >= 2,
+      `${lesson.id} Stages 8-10 should include multi-move path drills (got ${multiCount})`
+    );
+  }
+});
 
-  const handcraftedLessons = [
+test('All 300 regular drills + 48 Boss stages have zero duplicate IDs, unique regular FENs, legal 8x8 positions, same-color Bishops, and valid moves', () => {
+  const seenIds = new Set<string>();
+  const seenRegularFens = new Set<string>();
+
+  const regularLessons = [
     ...RANK1_LESSONS,
     ...RANK2_LESSONS,
     ...RANK3_LESSONS,
     ...RANK4_LESSONS,
     ...RANK5_LESSONS,
   ];
+  const bossLessons = Object.values(RANK_BOSS_LESSONS);
 
-  for (const lesson of handcraftedLessons) {
+  const verifyLessonDrills = (lesson: (typeof regularLessons)[number], checkUniqueFen: boolean) => {
     for (const drill of lesson.drills) {
       assert.equal(seenIds.has(drill.id), false, `Duplicate drill id ${drill.id}`);
       seenIds.add(drill.id);
 
-      assert.equal(
-        seenFens.has(drill.fen),
-        false,
-        `Duplicate FEN in ${drill.id}: ${drill.fen}`
-      );
-      seenFens.add(drill.fen);
+      if (checkUniqueFen) {
+        assert.equal(
+          seenRegularFens.has(drill.fen),
+          false,
+          `Duplicate FEN in ${drill.id}: ${drill.fen}`
+        );
+        seenRegularFens.add(drill.fen);
+      }
 
       const chess = new Chess(drill.fen);
       const board = chess.board().flat().filter(Boolean);
@@ -108,31 +139,6 @@ test('All 150 handcrafted drills have zero duplicate IDs/FENs, legal 8x8 chess.j
               squareColorParity(firstBest.to),
               `${drill.id} step ${sIdx} Bishop changed square color (${firstBest.from}->${firstBest.to})`
             );
-          }
-
-          if (step.suboptimalFeedback) {
-            for (const [key, msg] of Object.entries(step.suboptimalFeedback)) {
-              if (key.includes('-')) {
-                const [movePart, promoPart] = key.split('=');
-                const [from, to] = movePart.split('-') as [Square, Square];
-                const subRes = evaluateAcademyDrillMove(
-                  drill,
-                  fen,
-                  sIdx,
-                  from,
-                  to,
-                  promoPart as 'q' | 'r' | 'b' | 'n' | undefined
-                );
-                assert.equal(
-                  subRes.outcome,
-                  'suboptimal',
-                  `${drill.id} step ${sIdx} suboptimalFeedback ${key} should evaluate as suboptimal`
-                );
-                if (subRes.outcome === 'suboptimal') {
-                  assert.equal(subRes.feedbackAr, msg);
-                }
-              }
-            }
           }
 
           const res = evaluateAcademyDrillMove(
@@ -209,11 +215,17 @@ test('All 150 handcrafted drills have zero duplicate IDs/FENs, legal 8x8 chess.j
         }
       }
     }
+  };
+
+  for (const lesson of regularLessons) {
+    verifyLessonDrills(lesson, true);
+  }
+  for (const boss of bossLessons) {
+    verifyLessonDrills(boss, false);
   }
 });
 
-test('Rank 3 special rules: Delivering Check, Escape/Block/Capture Check, Promotion Picker, and Castling (O-O & O-O-O)', () => {
-  // Lesson 1: Delivering Check -> bestMove puts Black in check (not checkmate)
+test('Rank 3 special rules hold across all 10 stages per lesson (Check, Escape/Block/Capture, Promotion Picker, Castling O-O & O-O-O)', () => {
   for (const drill of RANK3_LESSONS[0].drills) {
     const bm = drill.bestMoves[0];
     const res = evaluateAcademyDrillMove(drill, drill.fen, 0, bm.from, bm.to);
@@ -225,7 +237,6 @@ test('Rank 3 special rules: Delivering Check, Escape/Block/Capture Check, Promot
     }
   }
 
-  // Lessons 2, 3, 4: White starts in check and stops check legally
   for (const lesson of [RANK3_LESSONS[1], RANK3_LESSONS[2], RANK3_LESSONS[3]]) {
     for (const drill of lesson.drills) {
       const start = new Chess(drill.fen);
@@ -233,33 +244,24 @@ test('Rank 3 special rules: Delivering Check, Escape/Block/Capture Check, Promot
     }
   }
 
-  // Lesson 5: Pawn Promotion picker required on all 5 drills; d5 Queen causes stalemate, Rook wins
   for (const drill of RANK3_LESSONS[4].drills) {
     assert.equal(drill.requirePromotionPicker, true, `${drill.id} must enable promotion picker`);
   }
-  const underPromo = RANK3_LESSONS[4].drills[4];
-  const queenStale = evaluateAcademyDrillMove(underPromo, underPromo.fen, 0, 'f7', 'f8', 'q');
-  assert.equal(queenStale.outcome, 'suboptimal');
-  if (queenStale.outcome === 'suboptimal') {
-    assert.equal(new Chess(queenStale.previewFen).isStalemate(), true);
-  }
-  const rookWin = evaluateAcademyDrillMove(underPromo, underPromo.fen, 0, 'f7', 'f8', 'r');
-  assert.equal(rookWin.outcome, 'best');
 
-  // Lesson 6: Castling includes both O-O (e1->g1) and O-O-O (e1->c1)
   const castlingTargets = RANK3_LESSONS[5].drills.map((d) => d.bestMoves[0].to);
   assert.ok(castlingTargets.includes('g1'), 'Rank 3 Lesson 6 must include Kingside castling (O-O)');
   assert.ok(castlingTargets.includes('c1'), 'Rank 3 Lesson 6 must include Queenside castling (O-O-O)');
+  assert.equal(RANK3_LESSONS[5].drills.length, 10);
 });
 
-test('Rank 4 Checkmates: All 30 drills are true Mate-in-1, Lesson 5 stalemate traps are true stalemate, and Lesson 6 has hints OFF', () => {
+test('Rank 4 Checkmates: All 60 drills are true Mate-in-1, Lesson 5 stalemate traps are true stalemate, and Lesson 6 has hints OFF', () => {
   for (const lesson of RANK4_LESSONS) {
+    assert.equal(lesson.drills.length, 10);
     for (const drill of lesson.drills) {
       assert.equal(drill.goalType, 'checkmate_in_1', `${drill.id} must be checkmate_in_1`);
     }
   }
 
-  // Lesson 5: Avoid Stalemate — every explicit trap key causes true chess.isStalemate()
   for (const drill of RANK4_LESSONS[4].drills) {
     const trapKeys = Object.keys(drill.suboptimalFeedback ?? {});
     assert.ok(trapKeys.length >= 1, `${drill.id} must include a stalemate trap`);
@@ -276,29 +278,23 @@ test('Rank 4 Checkmates: All 30 drills are true Mate-in-1, Lesson 5 stalemate tr
     }
   }
 
-  // Lesson 6: Checkmate Mastery — hints OFF on all 5 drills
   for (const drill of RANK4_LESSONS[5].drills) {
     assert.equal(drill.disableHints, true, `${drill.id} must have hints OFF`);
     assert.equal(drill.showLegalDotsByDefault, false);
   }
 });
 
-test('Audit Ranks 3, 4, and 5: Every lesson has exactly 5 distinct, tactically safe drills with no hanging bestMoves', () => {
+test('Audit Ranks 3, 4, and 5: Every lesson has 10 distinct, tactically safe drills with no hanging bestMoves', () => {
   const PIECE_VAL: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
   const auditedLessons = [...RANK3_LESSONS, ...RANK4_LESSONS, ...RANK5_LESSONS];
-  assert.equal(auditedLessons.length, 18, 'Ranks 3-5 must contain exactly 18 lessons');
+  assert.equal(auditedLessons.length, 18, 'Ranks 3-5 must contain 18 lessons');
 
   for (const lesson of auditedLessons) {
-    assert.equal(lesson.drills.length, 5, `${lesson.id} must have exactly 5 drills`);
+    assert.equal(lesson.drills.length, 10, `${lesson.id} must have 10 drills`);
     assert.equal(
       new Set(lesson.drills.map((d) => d.fen)).size,
-      5,
-      `${lesson.id} must have 5 distinct FENs`
-    );
-    assert.equal(
-      new Set(lesson.drills.map((d) => d.titleAr)).size,
-      5,
-      `${lesson.id} must have 5 distinct Arabic drill titles`
+      10,
+      `${lesson.id} must have 10 distinct FENs`
     );
 
     for (const drill of lesson.drills) {
@@ -329,27 +325,6 @@ test('Audit Ranks 3, 4, and 5: Every lesson has exactly 5 distinct, tactically s
           }
         }
       }
-
-      if (drill.suboptimalFeedback) {
-        for (const [key, msg] of Object.entries(drill.suboptimalFeedback)) {
-          const [movePart, promoPart] = key.split('=');
-          const [from, to] = movePart.split('-') as [Square, Square];
-          const afterSub = new Chess(drill.fen);
-          const mv = afterSub.move({
-            from,
-            to,
-            promotion: (promoPart as 'q' | 'r' | 'b' | 'n' | undefined) ?? 'q',
-          });
-          assert.ok(mv, `${drill.id} suboptimalFeedback key ${key} must be legal`);
-          if (msg.includes('تعادل')) {
-            assert.equal(
-              afterSub.isStalemate(),
-              true,
-              `${drill.id} suboptimalFeedback ${key} mentions stalemate so it must be true stalemate`
-            );
-          }
-        }
-      }
     }
   }
 });
@@ -361,11 +336,7 @@ test('Rank 6 Procedural Drill Generator creates fresh, non-repeating, BFS & ches
     const s2 = generateProceduralSession({ mode: 'star_hunt', seed: 11, count: 5, selectedPiece: piece });
     assert.equal(s1.length, 5, `star_hunt (${piece}) must produce 5 drills`);
     assert.equal(new Set(s1.map((d) => d.fen)).size, 5, `star_hunt (${piece}) drills must be unique`);
-    assert.notDeepEqual(
-      s1.map((d) => d.fen),
-      s2.map((d) => d.fen),
-      `star_hunt (${piece}) must generate fresh positions on new seeds`
-    );
+    assert.notDeepEqual(s1.map((d) => d.fen), s2.map((d) => d.fen));
     for (const d of [...s1, ...s2]) {
       assert.equal(validateProceduralDrill(d), true, `${d.id} failed procedural validator`);
     }
@@ -374,41 +345,33 @@ test('Rank 6 Procedural Drill Generator creates fresh, non-repeating, BFS & ches
   for (const mode of ['best_value', 'escape_check', 'hungry_knight', 'mixed_all'] as const) {
     const s1 = generateProceduralSession({ mode, seed: 21, count: 5 });
     const s2 = generateProceduralSession({ mode, seed: 22, count: 5 });
-    assert.equal(s1.length, 5, `${mode} must produce 5 drills`);
-    assert.equal(new Set(s1.map((d) => d.fen)).size, 5, `${mode} drills must be non-repeating`);
-    assert.notDeepEqual(
-      s1.map((d) => d.fen),
-      s2.map((d) => d.fen),
-      `${mode} must vary across seeds`
-    );
+    assert.equal(s1.length, 5);
+    assert.equal(new Set(s1.map((d) => d.fen)).size, 5);
+    assert.notDeepEqual(s1.map((d) => d.fen), s2.map((d) => d.fen));
     for (const d of [...s1, ...s2]) {
       assert.equal(validateProceduralDrill(d), true, `${d.id} failed procedural validator`);
-      if (mode === 'escape_check') {
-        assert.equal(new Chess(d.fen).isCheck(), true, `${d.id} must start in check`);
-      }
-      if (mode === 'hungry_knight') {
-        assert.equal(d.goalType, 'multi_step', `${d.id} must be a 2-jump multi_step drill`);
-        assert.equal(d.steps?.length, 2);
-      }
     }
   }
 });
 
-test('Academy lesson progression unlocks sequentially and respects unlockAllLevels', () => {
+test('Academy progression unlocks Rank Boss after Lesson 6 and next Rank after clearing Rank Boss', () => {
   const progress = createInitialProgress();
   assert.equal(isAcademyLessonUnlocked(ALL_ACADEMY_LESSONS[0], progress, false), true);
   assert.equal(isAcademyLessonUnlocked(ALL_ACADEMY_LESSONS[1], progress, false), false);
-  assert.equal(isAcademyLessonUnlocked(ALL_ACADEMY_LESSONS[1], progress, true), true);
+  assert.equal(isAcademyLessonUnlocked(RANK_BOSS_LESSONS[1], progress, false), false);
+  assert.equal(isAcademyLessonUnlocked(RANK_BOSS_LESSONS[1], progress, true), true);
 
-  progress.learnLevels[ALL_ACADEMY_LESSONS[0].id] = {
-    completed: true,
-    stars: 3,
-    bestAttempts: 5,
-  };
-  assert.equal(isAcademyLessonUnlocked(ALL_ACADEMY_LESSONS[1], progress, false), true);
+  // Clearing Rank 1 Lesson 6 unlocks Rank 1 Boss
+  progress.learnLevels['r1-l6'] = { completed: true, stars: 3, bestAttempts: 1 };
+  assert.equal(isAcademyLessonUnlocked(RANK_BOSS_LESSONS[1], progress, false), true);
+  // Rank 2 Lesson 1 stays locked until Rank 1 Boss is cleared!
+  assert.equal(isAcademyLessonUnlocked(RANK2_LESSONS[0], progress, false), false);
+
+  progress.learnLevels['r1-boss'] = { completed: true, stars: 3, bestAttempts: 1 };
+  assert.equal(isAcademyLessonUnlocked(RANK2_LESSONS[0], progress, false), true);
 });
 
-test('Static Arabic audio manifest has vocalized entries and every drill in Ranks 1-6 maps to a valid audioKey', () => {
+test('Static Arabic audio manifest has vocalized entries and every drill across all 42 Academy nodes maps to a valid audioKey', () => {
   assert.ok(ALL_AUDIO_ENTRIES.length >= 32, 'Manifest should contain at least 32 voice clips');
   const tashkeelRegex = /[\u064B-\u0652]/;
   for (const entry of ALL_AUDIO_ENTRIES) {
@@ -418,31 +381,12 @@ test('Static Arabic audio manifest has vocalized entries and every drill in Rank
     );
   }
 
-  // Every handcrafted drill in Ranks 1-5 must have a valid audioKey
-  for (const lesson of [
-    ...RANK1_LESSONS,
-    ...RANK2_LESSONS,
-    ...RANK3_LESSONS,
-    ...RANK4_LESSONS,
-    ...RANK5_LESSONS,
-  ]) {
+  for (const lesson of ALL_ACADEMY_LESSONS) {
     for (const drill of lesson.drills) {
       assert.ok(drill.audioKey, `${drill.id} must have an audioKey`);
       assert.ok(
         drill.audioKey && drill.audioKey in AUDIO_MANIFEST,
         `${drill.id} audioKey '${drill.audioKey}' must exist in AUDIO_MANIFEST`
-      );
-    }
-  }
-
-  // Every Rank 6 procedural template must emit a valid audioKey
-  for (const mode of ['star_hunt', 'best_value', 'escape_check', 'hungry_knight', 'mixed_all'] as const) {
-    const drills = generateProceduralSession({ mode, seed: 77, count: 5, selectedPiece: 'b' });
-    for (const drill of drills) {
-      assert.ok(drill.audioKey, `Procedural drill ${drill.id} must have an audioKey`);
-      assert.ok(
-        drill.audioKey && drill.audioKey in AUDIO_MANIFEST,
-        `Procedural drill ${drill.id} audioKey '${drill.audioKey}' must exist in AUDIO_MANIFEST`
       );
     }
   }

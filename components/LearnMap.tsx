@@ -11,6 +11,7 @@ import {
   Play,
   Sparkles,
   Star,
+  Trophy,
 } from 'lucide-react';
 import type { PlayerProgress } from '@/lib/chess-types';
 import {
@@ -227,6 +228,10 @@ export const LearnMap: React.FC<LearnMapProps> = ({
           {ACADEMY_RANKS.map((rank, rankIndex) => {
             const completedInRank = getRankCompletedCount(rank.lessons, progress);
             const rankComplete = completedInRank === rank.lessons.length;
+            const bossLesson = rank.lessons.find((l) => l.isBoss);
+            const rankTrophyEarned = Boolean(
+              bossLesson && progress.learnLevels[bossLesson.id]?.completed
+            );
 
             return (
               <section
@@ -244,7 +249,11 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                     <div className="relative w-16 h-16 rounded-2xl bg-white/95 border-b-4 border-black/15 p-1.5 flex items-center justify-center shrink-0 shadow-sm">
                       <ChessPieceSvg type={rank.emblemPiece} color="w" />
                       <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 border-2 border-white text-slate-950 flex items-center justify-center shadow-xs">
-                        <Castle className="w-3.5 h-3.5" />
+                        {rankTrophyEarned ? (
+                          <Trophy className="w-3.5 h-3.5" />
+                        ) : (
+                          <Castle className="w-3.5 h-3.5" />
+                        )}
                       </span>
                     </div>
 
@@ -253,7 +262,16 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                         <span className="text-xs font-extrabold text-white/90">
                           الرتبة {rank.id} · {rank.castleLabelAr}
                         </span>
-                        {rankComplete && (
+                        {rankTrophyEarned && (
+                          <span
+                            data-testid={`rank-trophy-${rank.id}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-300 text-amber-950 text-[11px] font-extrabold shadow-xs"
+                          >
+                            <Trophy className="w-3.5 h-3.5" />
+                            <span>كأس الرتبة</span>
+                          </span>
+                        )}
+                        {rankComplete && !rankTrophyEarned && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-300 text-amber-950 text-[11px] font-extrabold shadow-xs">
                             <Crown className="w-3.5 h-3.5" />
                             <span>رتبة مكتملة</span>
@@ -269,7 +287,7 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                     </div>
                   </div>
 
-                  {/* Rank Progress Badge (e.g., 2/6) */}
+                  {/* Rank Progress Badge (X / 7: 6 Lessons + 1 Boss Challenge) */}
                   <div
                     data-testid={`rank-progress-${rank.id}`}
                     className="text-center shrink-0 tabular-nums bg-black/20 backdrop-blur-xs rounded-2xl px-4 py-2 border border-white/20"
@@ -277,7 +295,7 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                     <div dir="ltr" className="text-lg sm:text-xl font-extrabold leading-none">
                       {completedInRank}/{rank.lessons.length}
                     </div>
-                    <div className="text-[11px] font-bold text-white/90 mt-1">دروس</div>
+                    <div className="text-[11px] font-bold text-white/90 mt-1">مراحل</div>
                   </div>
                 </div>
 
@@ -309,7 +327,10 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                     const completed = Boolean(lvl?.completed);
                     const stars = lvl?.stars ?? 0;
                     const isActive = nextRecommendedLesson.id === lesson.id;
-                    const offsetClass = WINDING_OFFSETS[idx % WINDING_OFFSETS.length];
+                    const isBoss = Boolean(lesson.isBoss);
+                    const offsetClass = isBoss
+                      ? 'translate-x-0 mt-1'
+                      : WINDING_OFFSETS[idx % WINDING_OFFSETS.length];
 
                     return (
                       <div
@@ -335,17 +356,28 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                           <button
                             type="button"
                             data-testid={`academy-node-${lesson.id}`}
+                            data-boss-node={isBoss ? 'true' : undefined}
                             disabled={!unlocked}
                             onClick={() => onSelectLesson(lesson)}
-                            aria-label={`${rank.titleAr} - ${lesson.order}. ${lesson.titleAr} ${
+                            aria-label={`${rank.titleAr} - ${
+                              isBoss ? lesson.titleAr : `${lesson.order}. ${lesson.titleAr}`
+                            } ${
                               completed
                                 ? `مكتمل بـ ${stars} نجوم`
                                 : unlocked
                                 ? 'متاح'
                                 : 'مقفل'
                             }`}
-                            className={`relative w-20 h-20 rounded-full flex flex-col items-center justify-center border-4 border-b-[6px] transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 ${
-                              completed
+                            className={`relative rounded-full flex flex-col items-center justify-center border-4 border-b-[6px] transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 ${
+                              isBoss ? 'w-24 h-24' : 'w-20 h-20'
+                            } ${
+                              isBoss
+                                ? completed
+                                  ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 border-amber-700 text-amber-950 shadow-lg hover:scale-105 active:translate-y-0.5'
+                                  : unlocked
+                                  ? 'bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 border-amber-800 text-white shadow-lg hover:scale-105 active:translate-y-0.5'
+                                  : 'bg-amber-100/80 border-amber-300 text-amber-600/70 cursor-not-allowed'
+                                : completed
                                 ? 'bg-amber-400 border-amber-600 text-amber-950 shadow-md hover:scale-105 active:translate-y-0.5'
                                 : isActive && unlocked
                                 ? `${rank.nodeBg} ${rank.nodeBorder} text-white shadow-lg hover:scale-105 active:translate-y-0.5`
@@ -354,7 +386,18 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                                 : 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed'
                             }`}
                           >
-                            {completed ? (
+                            {isBoss ? (
+                              completed ? (
+                                <Trophy className="w-10 h-10 stroke-[2.4]" />
+                              ) : unlocked ? (
+                                <Crown className="w-10 h-10 stroke-[2.4]" />
+                              ) : (
+                                <div className="flex flex-col items-center gap-0.5">
+                                  <Crown className="w-6 h-6" />
+                                  <Lock className="w-4 h-4" />
+                                </div>
+                              )
+                            ) : completed ? (
                               <Check className="w-8 h-8 stroke-[3]" />
                             ) : unlocked ? (
                               lesson.isEndless ? (
@@ -385,17 +428,29 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                         </div>
 
                         {/* Stepping-Stone Label */}
-                        <div className="mt-1 px-3 py-1 rounded-2xl bg-white/95 border border-emerald-200 text-center max-w-[210px] shadow-xs">
-                          <div className="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">
-                            {lesson.order}. {lesson.titleAr}
+                        <div
+                          className={`mt-1 px-3.5 py-1.5 rounded-2xl text-center max-w-[225px] shadow-xs border ${
+                            isBoss
+                              ? 'bg-gradient-to-b from-amber-50 to-amber-100/90 border-amber-400'
+                              : 'bg-white/95 border-emerald-200'
+                          }`}
+                        >
+                          <div
+                            className={`text-xs sm:text-sm font-extrabold leading-tight ${
+                              isBoss ? 'text-amber-950' : 'text-slate-900'
+                            }`}
+                          >
+                            {isBoss ? 'تحدي الزعيم' : `${lesson.order}. ${lesson.titleAr}`}
                           </div>
-                          <div className="text-[11px] font-bold text-emerald-700 mt-0.5">
-                            {lesson.isEndless
+                          <div
+                            className={`text-[11px] font-bold mt-0.5 ${
+                              isBoss ? 'text-amber-800' : 'text-emerald-700'
+                            }`}
+                          >
+                            {isBoss
+                              ? `${lesson.drills.length} مراحل · ${lesson.bossHearts ?? 3} قلوب`
+                              : lesson.isEndless
                               ? 'تحدٍ لا نهائي'
-                              : lesson.drills.length === 1
-                              ? 'تدريب تمهيدي'
-                              : lesson.drills.length === 2
-                              ? 'تدريبان'
                               : `${lesson.drills.length} تدريبات`}
                           </div>
                         </div>
