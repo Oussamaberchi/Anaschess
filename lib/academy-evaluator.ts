@@ -172,8 +172,50 @@ export function evaluateAcademyDrillMove(
   let feedbackAr = customStepMsg ?? customDrillMsg;
 
   const enemyAttackers = chess.attackers(to, 'b');
-  const dangerArrow =
-    enemyAttackers.length > 0 ? { from: enemyAttackers[0], to } : undefined;
+  const sortByLowestAttackerValue = (sqs: Square[]) =>
+    [...sqs].sort((a, b) => {
+      const pa = chess.get(a)?.type;
+      const pb = chess.get(b)?.type;
+      return (pa ? PIECE_VALUES[pa] : 99) - (pb ? PIECE_VALUES[pb] : 99);
+    });
+
+  let dangerArrow: { from: Square; to: Square } | undefined;
+  let dangerAttackers: Square[] = [];
+
+  if (enemyAttackers.length > 0) {
+    const sorted = sortByLowestAttackerValue(enemyAttackers);
+    dangerArrow = { from: sorted[0], to };
+    dangerAttackers = sorted;
+  } else {
+    // Also detect if a suboptimal move left another valuable White piece hanging / newly attacked
+    const beforeBoard = new Chess(currentFen);
+    const afterBoardGrid = chess.board();
+    let bestExposed: { sq: Square; val: number; attackers: Square[] } | null = null;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const cell = afterBoardGrid[r][c];
+        if (!cell || cell.color !== 'w' || cell.type === 'k') continue;
+        const sq = cell.square;
+        const attackersAfter = chess.attackers(sq, 'b');
+        if (attackersAfter.length === 0) continue;
+        const defendersAfter = chess.attackers(sq, 'w');
+        const wasAttackedBefore = beforeBoard.attackers(sq, 'b').length > 0;
+        const val = PIECE_VALUES[cell.type];
+        // Exposed if undefended (hanging) or newly attacked by a cheaper piece
+        const sortedAtt = sortByLowestAttackerValue(attackersAfter);
+        const lowestAttVal = PIECE_VALUES[chess.get(sortedAtt[0])?.type ?? 'p'];
+        if ((defendersAfter.length === 0 || lowestAttVal < val) && (!wasAttackedBefore || defendersAfter.length === 0)) {
+          if (!bestExposed || val > bestExposed.val) {
+            bestExposed = { sq, val, attackers: sortedAtt };
+          }
+        }
+      }
+    }
+    if (bestExposed) {
+      dangerArrow = { from: bestExposed.attackers[0], to: bestExposed.sq };
+      dangerAttackers = bestExposed.attackers;
+    }
+  }
 
   if (!feedbackAr) {
     // Detect accidental stalemate and explain gently in Arabic!
@@ -208,7 +250,7 @@ export function evaluateAcademyDrillMove(
     feedbackAr,
     isCapture: Boolean(played.captured),
     dangerArrow,
-    dangerAttackers: enemyAttackers.length > 0 ? enemyAttackers : undefined,
+    dangerAttackers: dangerAttackers.length > 0 ? dangerAttackers : undefined,
   };
 }
 

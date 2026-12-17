@@ -372,12 +372,14 @@ test('Academy progression unlocks Rank Boss after Lesson 6 and next Rank after c
   assert.equal(isAcademyLessonUnlocked(RANK2_LESSONS[0], progress, false), true);
 });
 
-test('Static Arabic audio manifest has 90 vocalized entries (30 demos, 4 mini-games, granular drills) and every drill across all 42 Academy nodes maps to a valid audioKey', () => {
-  assert.equal(ALL_AUDIO_ENTRIES.length, 90, 'Manifest must contain exactly 90 voice clips');
+test('Static Arabic audio manifest has 125 vocalized entries (30 demos, 8 mini-games, 19 story clips, SRS/focused, Mix/Bodyguard, granular drills) and every drill across all 42 Academy nodes maps to a valid audioKey', () => {
+  assert.equal(ALL_AUDIO_ENTRIES.length, 125, 'Manifest must contain exactly 125 voice clips');
   const demoEntries = ALL_AUDIO_ENTRIES.filter((e) => e.category === 'demo');
   assert.equal(demoEntries.length, 30, 'Manifest must contain 30 Lesson Intro Demo clips');
   const miniGameEntries = ALL_AUDIO_ENTRIES.filter((e) => e.category === 'minigame');
-  assert.equal(miniGameEntries.length, 4, 'Manifest must contain 4 Mini-Game Intro clips');
+  assert.equal(miniGameEntries.length, 8, 'Manifest must contain 8 Mini-Game Intro clips');
+  const storyEntries = ALL_AUDIO_ENTRIES.filter((e) => e.category === 'story');
+  assert.equal(storyEntries.length, 19, 'Manifest must contain 19 Interactive Piece Story clips');
 
   const tashkeelRegex = /[\u064B-\u0652]/g;
   const arabicLetterRegex = /[\u0621-\u064A]/g;

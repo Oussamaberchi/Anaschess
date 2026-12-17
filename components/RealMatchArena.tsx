@@ -37,6 +37,7 @@ import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessBoard } from './ChessBoard';
 import { ChessPieceSvg } from './ChessPieces';
 import { CoachSpeechSlot, type CoachBubbleTone } from './CoachSpeechSlot';
+import { BotAvatar } from './BotAvatar';
 
 interface RealMatchArenaProps {
   settings: PlayerSettings;
@@ -738,28 +739,34 @@ export const RealMatchArena: React.FC<RealMatchArenaProps> = ({
                         : 'bg-white border-slate-200 hover:border-amber-300'
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                          <Bot className="w-5 h-5 shrink-0" style={{ color: bot.accentColor }} />
-                          <span>{bot.nameAr}</span>
-                        </span>
-                        <span className="text-xs font-mono font-extrabold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                          {bot.eloLabel}
-                        </span>
+                    <div className="flex items-start gap-3">
+                      <BotAvatar
+                        botId={bot.id}
+                        className="w-14 h-14 rounded-2xl border border-slate-200/80"
+                        testId={`bot-lobby-avatar-${bot.id}`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="font-extrabold text-base text-slate-900 truncate">
+                            {bot.nameAr}
+                          </span>
+                          <span className="text-xs font-mono font-extrabold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">
+                            {bot.eloLabel}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                          <span
+                            className="text-[11px] font-extrabold px-2 py-0.5 rounded-md text-white"
+                            style={{ backgroundColor: bot.accentColor }}
+                          >
+                            {bot.tierAr}
+                          </span>
+                          <span className="text-xs font-bold text-emerald-700">{bot.ageLabel}</span>
+                        </div>
+                        <p className="text-xs font-medium text-slate-600 leading-relaxed">
+                          {bot.descriptionAr}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <span
-                          className="text-[11px] font-extrabold px-2 py-0.5 rounded-md text-white"
-                          style={{ backgroundColor: bot.accentColor }}
-                        >
-                          {bot.tierAr}
-                        </span>
-                        <span className="text-xs font-bold text-emerald-700">{bot.ageLabel}</span>
-                      </div>
-                      <p className="text-xs font-medium text-slate-600 leading-relaxed">
-                        {bot.descriptionAr}
-                      </p>
                     </div>
                   </button>
                 );
@@ -807,7 +814,11 @@ export const RealMatchArena: React.FC<RealMatchArenaProps> = ({
         </button>
 
         <div className="flex items-center gap-2 min-w-0 px-2">
-          <Bot className="w-4 h-4 shrink-0" style={{ color: activeBotMeta.accentColor }} />
+          <BotAvatar
+            botId={selectedBot}
+            className="w-8 h-8 rounded-lg border border-white/15"
+            testId="active-match-bot-avatar"
+          />
           <span className="text-sm sm:text-base font-extrabold text-white truncate">
             {activeBotMeta.nameAr}
           </span>

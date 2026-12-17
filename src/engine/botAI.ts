@@ -11,6 +11,8 @@ export interface BotProfile {
   ageLabel: string;
   descriptionAr: string;
   accentColor: string;
+  /** Static artwork slot under public/images/characters/ */
+  avatarSrc: string;
 }
 
 export const BOT_PROFILES: BotProfile[] = [
@@ -22,6 +24,7 @@ export const BOT_PROFILES: BotProfile[] = [
     ageLabel: 'مناسب لعمر 5 سنوات',
     descriptionAr: 'يلعب بنقلات مرحة وعشوائية ويترك قطعه أحياناً لتستمتع بالفوز!',
     accentColor: '#16A34A',
+    avatarSrc: '/images/characters/bot_cat.webp',
   },
   {
     id: 'robot',
@@ -31,6 +34,7 @@ export const BOT_PROFILES: BotProfile[] = [
     ageLabel: 'مناسب لعمر 5–6 سنوات',
     descriptionAr: 'يصطاد القطع غير المحمية أحياناً ويلعب نقلات آمنة وبسيطة.',
     accentColor: '#0284C7',
+    avatarSrc: '/images/characters/bot_robot.webp',
   },
   {
     id: 'knight',
@@ -40,6 +44,7 @@ export const BOT_PROFILES: BotProfile[] = [
     ageLabel: 'مناسب لعمر 6–7 سنوات',
     descriptionAr: 'يفكّر لخطوتين للأمام، يحب وسط الرقعة، ويدافع عن قطعه بذكاء.',
     accentColor: '#D97706',
+    avatarSrc: '/images/characters/bot_knight.webp',
   },
   {
     id: 'champion',
@@ -49,6 +54,7 @@ export const BOT_PROFILES: BotProfile[] = [
     ageLabel: 'تحدي الأبطال (+7)',
     descriptionAr: 'يفكّر لثلاث خطوات للأمام بخطط متقدمة ويبحث عن الكش مات!',
     accentColor: '#7C3AED',
+    avatarSrc: '/images/characters/bot_sage.webp',
   },
 ];
 

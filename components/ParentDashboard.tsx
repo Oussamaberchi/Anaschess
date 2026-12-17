@@ -11,12 +11,16 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { PlayerProgress, PlayerSettings, TelemetryData } from '@/lib/chess-types';
+import type { ChessSkillId, LearningStatsState } from '@/src/utils/learningStats';
 import { AudioHealthCheck } from './AudioHealthCheck';
+import { WeaknessRadarCard } from './WeaknessRadarCard';
 
 interface ParentDashboardProps {
   progress: PlayerProgress;
   settings: PlayerSettings;
   telemetry: TelemetryData;
+  learningStats: LearningStatsState;
+  onStartFocusedSession: (skillId: ChessSkillId) => void;
   onUpdateSettings: (partial: Partial<PlayerSettings>) => void;
   onResetAllData: () => void;
 }
@@ -30,6 +34,8 @@ const MATH_CHALLENGES = [
 
 export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   settings,
+  learningStats,
+  onStartFocusedSession,
   onUpdateSettings,
   onResetAllData,
 }) => {
@@ -174,6 +180,12 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
             </p>
           </div>
         </div>
+
+        {/* Weakness Radar ("رادار المهارات") & 1-Tap Focused 6-Drill Practice */}
+        <WeaknessRadarCard
+          learningStats={learningStats}
+          onStartFocusedSession={onStartFocusedSession}
+        />
 
         {/* 4 Core Toggles */}
         <section

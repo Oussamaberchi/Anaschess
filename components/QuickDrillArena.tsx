@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import {
   ArrowLeft,
+  ArrowRight,
   Flame,
   Gem,
   Lightbulb,
@@ -39,6 +40,7 @@ interface QuickDrillArenaProps {
     hintsUsedOnPuzzle: number;
   }) => void;
   onSessionTime: (minutes: number) => void;
+  onBackToHub?: () => void;
 }
 
 export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
@@ -48,6 +50,7 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
   onDrillSolved,
   onDrillAttemptTelemetry,
   onSessionTime,
+  onBackToHub,
 }) => {
   const drillPool = useMemo(() => getDrillPool(), []);
   const [drillIdx, setDrillIdx] = useState(0);
@@ -60,14 +63,22 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [lastMove, setLastMove] = useState<{ from: Square; to: Square } | null>(null);
   const [shakingSquare, setShakingSquare] = useState<Square | null>(null);
+  const [previewFen, setPreviewFen] = useState<string | null>(null);
+  const [attackArrow, setAttackArrow] = useState<{ from: Square; to: Square } | null>(null);
+  const [dangerAttackers, setDangerAttackers] = useState<Square[]>([]);
+  const [suboptimalSquare, setSuboptimalSquare] = useState<Square | null>(null);
 
   const attemptStartRef = useRef<number>(0);
   const sessionStartRef = useRef<number>(0);
+  const snapBackTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     attemptStartRef.current = Date.now();
     sessionStartRef.current = Date.now();
     return () => {
+      if (snapBackTimerRef.current !== null) {
+        window.clearTimeout(snapBackTimerRef.current);
+      }
       voicePlayer.stop();
       const elapsed = (Date.now() - sessionStartRef.current) / 60000;
       onSessionTime(elapsed);
@@ -165,10 +176,41 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
         hintsUsedOnPuzzle: hintLevel,
       });
 
+      const directAttackers = chess.attackers(to, 'b');
+      const resolvedAttackers =
+        directAttackers.length > 0 ? directAttackers : blunder.attackers;
+
+      if (resolvedAttackers.length > 0) {
+        if (snapBackTimerRef.current !== null) {
+          window.clearTimeout(snapBackTimerRef.current);
+        }
+        soundEngine.playHmm();
+        if (settings.voiceCoachEnabled) {
+          voicePlayer.play('retry_danger', true);
+        }
+        setPreviewFen(chess.fen());
+        setSuboptimalSquare(to);
+        setAttackArrow({ from: resolvedAttackers[0], to });
+        setDangerAttackers(resolvedAttackers);
+        setFeedback(blunder.isBlunder ? blunder.reasonAr : 'انتبه! هذا المربع مهدّد بقطعة الخصم.');
+        attemptStartRef.current = Date.now();
+        snapBackTimerRef.current = window.setTimeout(() => {
+          setPreviewFen(null);
+          setSuboptimalSquare(null);
+          setAttackArrow(null);
+          setDangerAttackers([]);
+          snapBackTimerRef.current = null;
+        }, 1400);
+        return;
+      }
+
       soundEngine.playError();
+      if (settings.voiceCoachEnabled) {
+        voicePlayer.play('retry_better', true);
+      }
       setShakingSquare(from);
       window.setTimeout(() => setShakingSquare(null), 320);
-      setFeedback(blunder.isBlunder ? blunder.reasonAr : 'حاول نقلة أذكى يا بطل!');
+      setFeedback('حاول نقلة أذكى يا بطل!');
       attemptStartRef.current = Date.now();
       return;
     }
@@ -230,11 +272,28 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
   return (
     <div
       data-testid="quick-drill-screen"
-      className="h-[calc(100dvh-4rem)] overflow-hidden flex flex-col justify-between bg-[#262421] text-white"
+      className={`${
+        onBackToHub ? 'h-[100dvh]' : 'h-[calc(100dvh-4rem)]'
+      } overflow-hidden flex flex-col justify-between bg-[#262421] text-white`}
     >
       {/* 1. TOP BAR (Strict Fixed h-12) */}
       <header className="h-12 shrink-0 w-full max-w-[480px] mx-auto px-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {onBackToHub && (
+            <button
+              type="button"
+              data-testid="quick-drill-back-btn"
+              onClick={() => {
+                soundEngine.playSelect();
+                voicePlayer.stop();
+                onBackToHub();
+              }}
+              aria-label="العودة لألعاب الذكاء"
+              className="w-10 h-10 rounded-xl hover:bg-white/10 text-[#C3C1BE] hover:text-white flex items-center justify-center shrink-0 transition-colors"
+            >
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          )}
           <Zap className="w-5 h-5 text-amber-400 fill-amber-400 shrink-0" />
           <span className="text-sm sm:text-base font-extrabold text-white">تحدي سريع</span>
         </div>
@@ -276,17 +335,26 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
       />
 
       {/* 3. CHESSBOARD ZONE */}
-      <div className="relative w-full max-w-[min(460px,calc(100dvh-332px))] mx-auto aspect-square shrink-0">
+      <div
+        className={`relative w-full ${
+          onBackToHub
+            ? 'max-w-[min(480px,calc(100dvh-268px))]'
+            : 'max-w-[min(460px,calc(100dvh-332px))]'
+        } mx-auto aspect-square shrink-0`}
+      >
         <ChessBoard
-          fen={fen}
+          fen={previewFen ?? fen}
           playerColor="w"
           className="relative select-none w-full h-full aspect-square"
-          interactive={!solved}
+          interactive={!solved && !previewFen}
           showCoordinates={settings.showCoordinates}
           visionHelperEnabled={settings.visionHelperEnabled}
-          showLegalDots={!solved && hintLevel >= 1}
+          showLegalDots={!solved && !previewFen && hintLevel >= 1}
           shakingSquare={shakingSquare}
           lastMove={lastMove}
+          suboptimalSquare={suboptimalSquare}
+          attackArrow={attackArrow}
+          blunderAttackerSquares={dangerAttackers}
           hintFromSquare={!solved && hintLevel >= 1 ? currentPuzzle.acceptedMoves[0]?.from ?? null : null}
           hintToSquare={!solved && hintLevel >= 2 ? currentPuzzle.acceptedMoves[0]?.to ?? null : null}
           squareBadges={squareBadges}

@@ -1,9 +1,10 @@
 // Lightweight Offline Service Worker for "شطرنج أنس"
-// Uses Cache-First for /audio/*.mp3 & static icons/manifest, and Network-First
-// for page navigations & /_next/static/* to prevent stale-chunk hydration issues.
-const CACHE_VERSION = 'anaschess-v7';
+// Uses Cache-First for /audio/*.mp3, /images/* artwork, & static icons/manifest,
+// and Network-First for page navigations & /_next/static/* to prevent stale-chunk hydration issues.
+const CACHE_VERSION = 'anaschess-v11';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const AUDIO_CACHE = `${CACHE_VERSION}-audio`;
+const IMAGE_CACHE = `${CACHE_VERSION}-images`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 
 const PRECACHE_URLS = [
@@ -25,7 +26,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const validCaches = new Set([STATIC_CACHE, AUDIO_CACHE, PAGE_CACHE]);
+  const validCaches = new Set([STATIC_CACHE, AUDIO_CACHE, IMAGE_CACHE, PAGE_CACHE]);
   event.waitUntil(
     caches
       .keys()
@@ -105,20 +106,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Cache-First for immutable icons & manifest
+  // 2. Cache-First for Nano Banana 3 static illustrations (/images/*)
+  if (url.pathname.startsWith('/images/')) {
+    event.respondWith(cacheFirst(request, IMAGE_CACHE));
+    return;
+  }
+
+  // 3. Cache-First for immutable icons & manifest
   if (url.pathname.startsWith('/icons/') || url.pathname === '/manifest.json') {
     event.respondWith(cacheFirst(request, STATIC_CACHE));
     return;
   }
 
-  // 3. Network-First with Offline Cache Fallback for Next.js JS/CSS chunks
+  // 4. Network-First with Offline Cache Fallback for Next.js JS/CSS chunks
   // (Prevents stale cached JS chunks from mismatching fresh SSR HTML during updates/previews)
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(networkFirstAsset(request, STATIC_CACHE));
     return;
   }
 
-  // 4. Network-First with Cache Fallback for page navigations
+  // 5. Network-First with Cache Fallback for page navigations
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstNavigation(request));
   }

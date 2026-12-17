@@ -6,7 +6,8 @@ export type AudioCategory =
   | 'demo'
   | 'minigame'
   | 'victory'
-  | 'boss';
+  | 'boss'
+  | 'story';
 
 export type AudioKey =
   // ==================== Drill Instructions (27 keys) ====================
@@ -86,11 +87,19 @@ export type AudioKey =
   | 'demo_r5_l4'
   | 'demo_r5_l5'
   | 'demo_r5_l6'
-  // ==================== Mini-Game Intros (4 keys) ====================
+  // ==================== Mini-Game Intros (6 keys) ====================
   | 'minigame_pawn_wars'
   | 'minigame_hungry_knight'
   | 'minigame_capture_all'
   | 'minigame_friendly_bot'
+  | 'minigame_scale_intro'
+  | 'minigame_safe_intro'
+  // ==================== Logic & Math Mini-Game Feedback (5 keys) ====================
+  | 'scale_heavier_win'
+  | 'scale_equal_win'
+  | 'scale_retry'
+  | 'safe_square_good'
+  | 'safe_square_danger'
   // ==================== Rank Victory Celebrations (6 keys) ====================
   | 'rank_victory_1'
   | 'rank_victory_2'
@@ -104,7 +113,38 @@ export type AudioKey =
   | 'boss_intro_3'
   | 'boss_intro_4'
   | 'boss_intro_5'
-  | 'boss_intro_6';
+  | 'boss_intro_6'
+  // ==================== Interactive Piece Stories (19 keys) ====================
+  | 'story_rook_1'
+  | 'story_rook_2'
+  | 'story_rook_3'
+  | 'story_bishop_1'
+  | 'story_bishop_2'
+  | 'story_bishop_3'
+  | 'story_queen_1'
+  | 'story_queen_2'
+  | 'story_queen_3'
+  | 'story_king_1'
+  | 'story_king_2'
+  | 'story_king_3'
+  | 'story_pawn_1'
+  | 'story_pawn_2'
+  | 'story_pawn_3'
+  | 'story_knight_1'
+  | 'story_knight_2'
+  | 'story_knight_3'
+  | 'story_sticker_earned'
+  // ==================== SRS Daily Review & Focused Skill Practice (3 keys) ====================
+  | 'srs_review_intro'
+  | 'srs_review_complete'
+  | 'focused_session_intro'
+  // ==================== Master Deduction Pack: Mix Mode & Bodyguard (6 keys) ====================
+  | 'mix_mode_intro'
+  | 'mix_neutral_prompt'
+  | 'mix_complete'
+  | 'minigame_bodyguard_intro'
+  | 'bodyguard_success'
+  | 'bodyguard_retry';
 
 export interface AudioManifestEntry {
   key: AudioKey;
@@ -606,6 +646,66 @@ export const AUDIO_MANIFEST: Record<AudioKey, AudioManifestEntry> = {
     textArVocalized: 'أَهْلاً يَا أَنَسْ، بَدَأَتِ الْمُبَارَاةُ الْحَقِيقِيَّةُ ضِدَّ صَدِيقِكَ الْآلِيِّ فَاحْمِ قِطَعَكَ وَالْتَقِطِ الْمَجَّانِيَّةَ وَاصْنَعْ كِشّ مَاتْ.',
     toneHint: 'Warm, exciting match intro for a 5-year-old',
   },
+  minigame_scale_intro: {
+    key: 'minigame_scale_intro',
+    category: 'minigame',
+    textArVocalized: 'مَرْحَباً يَا أَنَسْ، اِجْمَعْ قِيمَةَ الْقِطَعِ فِي كُلِّ كَفَّةٍ وَاخْتَرِ الْكَفَّةَ الْأَثْقَلَ أَوْ مُتَسَاوِيَانْ.',
+    toneHint: 'Warm, curious math-game intro for Piece Value Scale',
+  },
+  scale_heavier_win: {
+    key: 'scale_heavier_win',
+    category: 'feedback',
+    textArVocalized: 'أَحْسَنْتَ يَا أَنَسْ، حِسَابُكَ دَقِيقٌ جِدًّا وَهَذِهِ الْكَفَّةُ هِيَ الْأَثْقَلُ فِعْلاً!',
+    toneHint: 'Bright, proud praise when child picks the heavier pan correctly',
+  },
+  scale_equal_win: {
+    key: 'scale_equal_win',
+    category: 'feedback',
+    textArVocalized: 'عَبْقَرِيٌّ يَا أَنَسْ، الْكَفَّتَانِ مُتَسَاوِيَتَانِ تَمَاماً وَالْمِيزَانُ مُتَوَازِنٌ بِبَرَاعَة!',
+    toneHint: 'Delighted celebration when child spots an exact equal balance',
+  },
+  scale_retry: {
+    key: 'scale_retry',
+    category: 'feedback',
+    textArVocalized: 'قَرِيبٌ جِدًّا يَا أَنَسْ، اِجْمَعْ نِقَاطَ الْقِطَعِ مَرَّةً أُخْرَى بِهُدُوءٍ وَسَتَعْرِفُ الْجَوَابْ.',
+    toneHint: 'Gentle, encouraging retry prompt for mental math',
+  },
+  minigame_safe_intro: {
+    key: 'minigame_safe_intro',
+    category: 'minigame',
+    textArVocalized: 'رَاقِبْ قِطَعَ الْخَصْمِ جَيِّداً يَا أَنَسْ، وَاضْغَطْ عَلَى كُلِّ الْمُرَبَّعَاتِ الْآمِنَةِ الْبَعِيدَةِ عَنِ الْخَطَرْ.',
+    toneHint: 'Focused, adventurous logic-game intro for Safe Squares Radar',
+  },
+  safe_square_good: {
+    key: 'safe_square_good',
+    category: 'feedback',
+    textArVocalized: 'مُمْتَازٌ يَا أَنَسْ، هَذَا الْمُرَبَّعُ آمِنٌ تَمَاماً وَلَا تَصِلُ إِلَيْهِ أَيُّ قِطْعَةٍ مُهَاجِمَة!',
+    toneHint: 'Crisp, upbeat confirmation for tapping a safe square',
+  },
+  safe_square_danger: {
+    key: 'safe_square_danger',
+    category: 'feedback',
+    textArVocalized: 'اِنْتَبِهْ يَا أَنَسْ، اُنْظُرْ إِلَى السَّهْمِ الْأَحْمَرِ فَهَذَا الْمُرَبَّعُ تَحْتَ هُجُومِ قِطْعَةِ الْخَصْمْ.',
+    toneHint: 'Clear, helpful cause-and-effect warning when tapping an attacked square',
+  },
+  srs_review_intro: {
+    key: 'srs_review_intro',
+    category: 'instruction',
+    textArVocalized: 'مَرْحَباً يَا أَنَسْ، هَيَّا نَبْدَأُ مُرَاجَعَةَ الْيَوْمِ الذَّكِيَّةَ لِنُتْقِنَ التَّحَدِّيَاتِ السَّابِقَةَ بِثِقَةٍ وَذَكَاءْ.',
+    toneHint: 'Warm, encouraging daily SRS review launch personalized for Anas',
+  },
+  srs_review_complete: {
+    key: 'srs_review_complete',
+    category: 'victory',
+    textArVocalized: 'أَحْسَنْتَ يَا أَنَسْ، أَتْمَمْتَ مُرَاجَعَةَ الْيَوْمِ بِبَرَاعَةٍ وَصَارَتْ مَهَارَاتُكَ أَقْوَى بِكَثِيرْ!',
+    toneHint: 'Joyful, proud celebration when completing daily spaced-repetition review',
+  },
+  focused_session_intro: {
+    key: 'focused_session_intro',
+    category: 'instruction',
+    textArVocalized: 'بَطَلٌ يَا أَنَسْ، بَدَأَتِ الْجَلْسَةُ الْمُرَكَّزَةُ لِتَقْوِيَةِ مَهَارَتِكَ فَرَكِّزْ جَيِّداً وَسَتَتَفَوَّقْ!',
+    toneHint: 'Motivating, confident intro for a 6-drill focused weakness training session',
+  },
 
   // ==================== RANK VICTORY CELEBRATIONS (6) ====================
   rank_victory_1: {
@@ -682,9 +782,184 @@ export const AUDIO_MANIFEST: Record<AudioKey, AudioManifestEntry> = {
     textArVocalized: 'هَذَا هُوَ التَّحَدِّي النِّهَائِيُّ يَا أَنَسْ، تَحَدِّي مَلِكِ الشَّطْرَنْجِ بَدَأَ فَانْطَلِقْ يَا بَطَلْ!',
     toneHint: 'Epic yet friendly final Boss Challenge intro',
   },
+
+  // ==================== Interactive Piece Stories (19 keys) ====================
+  story_rook_1: {
+    key: 'story_rook_1',
+    category: 'story',
+    textArVocalized: 'أَهْلاً يَا أَنَسْ، أَنَا الْقَلْعَةُ الْقَوِيَّةُ بُرْجُ الْمَمْلَكَةِ الْحَجَرِيُّ الْعَالِي وَأَحْرُسُ زَوَايَا الرُّقْعَة.',
+    toneHint: 'Warm, bold storybook character introduction for the Rook',
+  },
+  story_rook_2: {
+    key: 'story_rook_2',
+    category: 'story',
+    textArVocalized: 'أَسِيرُ كَالْقِطَارِ السَّرِيعِ فِي خُطُوطٍ مُسْتَقِيمَة، لِلْأَمَامِ وَالْخَلْفِ وَالْيَمِينِ وَالْيَسَارِ بِدُونِ انْعِطَافْ.',
+    toneHint: 'Clear, rhythmic storybook explanation of Rook movement',
+  },
+  story_rook_3: {
+    key: 'story_rook_3',
+    category: 'story',
+    textArVocalized: 'قِيمَةُ الْقَلْعَةِ خَمْسُ نِقَاطٍ كَامِلَة، جَرِّبْ تَحْرِيكَ الْقَلْعَةِ الآنَ يَا أَنَسْ لِتَكْسِبَ مُلْصَقَ الْبَطَلْ!',
+    toneHint: 'Playful interactive call-to-action for Rook story Slide 3',
+  },
+  story_bishop_1: {
+    key: 'story_bishop_1',
+    category: 'story',
+    textArVocalized: 'مَرْحَباً يَا أَنَسْ، أَنَا الْفِيلُ الذَّكِيُّ صَاحِبُ الْقُبَّعَةِ الْمُدَبَّبَةِ وَأُحِبُّ الطُّرُقَ الْمَائِلَةَ الْجَمِيلَة.',
+    toneHint: 'Friendly, clever storybook character introduction for the Bishop',
+  },
+  story_bishop_2: {
+    key: 'story_bishop_2',
+    category: 'story',
+    textArVocalized: 'أَتَزَحْلَقُ بِخُطُوطٍ مَائِلَةٍ طَوِيلَةٍ فَوْقَ نَفْسِ لَوْنِ مُرَبَّعِي دَائِماً، وَلَا أُغَيِّرُ لَوْنِي أَبَداً يَا أَنَسْ.',
+    toneHint: 'Clear, engaging storybook explanation of Bishop diagonal color rule',
+  },
+  story_bishop_3: {
+    key: 'story_bishop_3',
+    category: 'story',
+    textArVocalized: 'قِيمَةُ الْفِيلِ ثَلَاثُ نِقَاطٍ ذَهَبِيَّة، حَرِّكِ الْفِيلَ بِخَطٍّ مَائِلٍ الآنَ لِتَجْمَعَ مُلْصَقَ الْفِيلِ الْبَطَلْ!',
+    toneHint: 'Playful interactive call-to-action for Bishop story Slide 3',
+  },
+  story_queen_1: {
+    key: 'story_queen_1',
+    category: 'story',
+    textArVocalized: 'أَهْلاً يَا أَنَسْ، أَنَا الْوَزِيرُ الْخَارِقُ أَقْوَى بَطَلٍ فِي الْمَمْلَكَةِ وَأَرْتَدِي تَاجَ النُّجُومِ اللَّامِعْ.',
+    toneHint: 'Confident, heroic masculine storybook introduction for the Queen (الوزير)',
+  },
+  story_queen_2: {
+    key: 'story_queen_2',
+    category: 'story',
+    textArVocalized: 'أَجْمَعُ قُوَّةَ الْقَلْعَةِ وَقُوَّةَ الْفِيلِ مَعاً، فَأَنْطَلِقُ بِخُطُوطٍ مُسْتَقِيمَةٍ وَمَائِلَةٍ فِي كُلِّ اتِّجَاهْ.',
+    toneHint: 'Exciting, crisp storybook explanation of Queen (الوزير) combined power',
+  },
+  story_queen_3: {
+    key: 'story_queen_3',
+    category: 'story',
+    textArVocalized: 'قِيمَةُ الْوَزِيرِ تِسْعُ نِقَاطٍ كَامِلَةٍ فَهُوَ كَنْزٌ كَبِيرْ، حَرِّكِ الْوَزِيرَ الآنَ يَا أَنَسْ لِتَكْسِبَ مُلْصَقَه!',
+    toneHint: 'Playful interactive call-to-action for Queen (الوزير) story Slide 3',
+  },
+  story_king_1: {
+    key: 'story_king_1',
+    category: 'story',
+    textArVocalized: 'مَرْحَباً يَا أَنَسْ، أَنَا الْمَلِكُ قَائِدُ الْمَمْلَكَةِ الْأَغْلَى وَتَاجِي الْعَالِي يَحْمِيهِ كُلُّ أَصْدِقَائِي الْأَبْطَالْ.',
+    toneHint: 'Noble, gentle storybook introduction for the King',
+  },
+  story_king_2: {
+    key: 'story_king_2',
+    category: 'story',
+    textArVocalized: 'أَمْشِي بِهُدُوءٍ خُطْوَةً وَاحِدَةً فَقَطْ فِي أَيِّ اتِّجَاهْ، وَلَا أَدْخُلُ أَبَداً مُرَبَّعاً فِيهِ خَطَرُ كِشّ.',
+    toneHint: 'Calm, clear storybook explanation of King one-step safe rule',
+  },
+  story_king_3: {
+    key: 'story_king_3',
+    category: 'story',
+    textArVocalized: 'قِيمَةُ الْمَلِكِ لَا تُقَدَّرُ بِثَمَنٍ لِأَنَّ حِمَايَتَهُ سِرُّ الْفَوْزْ، حَرِّكِ الْمَلِكَ خُطْوَةً آمِنَةً الآنَ يَا أَنَسْ!',
+    toneHint: 'Warm interactive call-to-action for King story Slide 3',
+  },
+  story_pawn_1: {
+    key: 'story_pawn_1',
+    category: 'story',
+    textArVocalized: 'أَهْلاً يَا أَنَسْ، أَنَا الْبَيْدَقُ الشُّجَاعُ الصَّغِيرُ أَقِفُ فِي الصَّفِّ الْأَمَامِيِّ وَأَحْلُمُ أَنْ أُصْبِحَ وَزِيراً كَبِيراً.',
+    toneHint: 'Cheerful, brave storybook introduction for the Pawn',
+  },
+  story_pawn_2: {
+    key: 'story_pawn_2',
+    category: 'story',
+    textArVocalized: 'أَتَقَدَّمُ لِلْأَمَامِ خُطْوَةً وَأَصْطَادُ بِخُطْوَةٍ مَائِلَة، وَعِنْدَمَا أَصِلُ لِلصَّفِّ الْأَخِيرِ أَحْصُلُ عَلَى تَرْقِيَةٍ إِلَى وَزِيرْ.',
+    toneHint: 'Inspiring storybook explanation of Pawn movement and promotion',
+  },
+  story_pawn_3: {
+    key: 'story_pawn_3',
+    category: 'story',
+    textArVocalized: 'قِيمَةُ الْبَيْدَقِ نُقْطَةٌ وَاحِدَةٌ لَكِنَّهُ يَصْنَعُ الْمُعْجِزَاتْ، قَدِّمِ الْبَيْدَقَ لِلْأَمَامِ الآنَ لِتَكْسِبَ مُلْصَقَ الْبَطَلْ!',
+    toneHint: 'Playful interactive call-to-action for Pawn story Slide 3',
+  },
+  story_knight_1: {
+    key: 'story_knight_1',
+    category: 'story',
+    textArVocalized: 'مَرْحَباً يَا أَنَسْ، أَنَا الْحِصَانُ الْقَافِزُ الْمَرِحُ وَأَنَا الْبَطَلُ الْوَحِيدُ الَّذِي يَقْفِزُ عَالِياً فَوْقَ جَمِيعِ الْقِطَعْ.',
+    toneHint: 'Energetic, bouncy storybook introduction for the Knight',
+  },
+  story_knight_2: {
+    key: 'story_knight_2',
+    category: 'story',
+    textArVocalized: 'أَقْفِزُ بِشَكْلِ حَرْفِ إِلْ خُطْوَتَيْنِ ثُمَّ خُطْوَةً جَانِبِيَّة، وَفِي كُلِّ قَفْزَةٍ أَهْبِطُ عَلَى مُرَبَّعٍ بِلَوْنٍ مُخْتَلِفْ.',
+    toneHint: 'Rhythmic, fun storybook explanation of Knight L-jump and alternating square color',
+  },
+  story_knight_3: {
+    key: 'story_knight_3',
+    category: 'story',
+    textArVocalized: 'قِيمَةُ الْحِصَانِ ثَلَاثُ نِقَاطٍ رَائِعَة، اِقْفِزْ بِالْحِصَانِ قَفْزَةَ حَرْفِ إِلْ الآنَ يَا أَنَسْ لِتَكْسِبَ مُلْصَقَه!',
+    toneHint: 'Playful interactive call-to-action for Knight story Slide 3',
+  },
+  story_sticker_earned: {
+    key: 'story_sticker_earned',
+    category: 'story',
+    textArVocalized: 'أَحْسَنْتَ يَا أَنَسْ، رَبِحْتَ مُلْصَقَ الْبَطَلِ الْجَدِيدَ وَأَصْبَحْتَ جَاهِزاً لِلتَّدْرِيبِ الرَّائِعْ!',
+    toneHint: 'Joyful, celebratory sticker unlock reward clip',
+  },
+
+  // ==================== MASTER DEDUCTION PACK: MIX MODE & BODYGUARD (6) ====================
+  mix_mode_intro: {
+    key: 'mix_mode_intro',
+    category: 'minigame',
+    textArVocalized: 'مَرْحَباً يَا أَنَسْ، فِي التَّحَدِّي الْمُخْتَلِطِ سَتَحُلُّ ثَمَانِيَ مَرَاحِلَ مُتَنَوِّعَةٍ بِذَكَائِكَ دُونَ تَلْمِيحَاتْ!',
+    toneHint: 'Exciting, confident detective-style Arabic intro for Mix Mode',
+  },
+  mix_neutral_prompt: {
+    key: 'mix_neutral_prompt',
+    category: 'instruction',
+    textArVocalized: 'ابْحَثْ عَنْ أَفْضَلِ نَقْلَةٍ يَا أَنَسْ!',
+    toneHint: 'Calm, curious, zero-spoiler analytical prompt',
+  },
+  mix_complete: {
+    key: 'mix_complete',
+    category: 'victory',
+    textArVocalized: 'بَطَلٌ عَبْقَرِيٌّ يَا أَنَسْ، أَكْمَلْتَ التَّحَدِّيَ الْمُخْتَلِطَ بِقُوَّةِ تَفْكِيرِكَ وَذَكَائِكْ!',
+    toneHint: 'Triumphant, warm celebration for completing all 8 Mix Mode drills',
+  },
+  minigame_bodyguard_intro: {
+    key: 'minigame_bodyguard_intro',
+    category: 'minigame',
+    textArVocalized: 'أَهْلاً يَا أَنَسْ، حَرِّكِ الْحَارِسَ إِلَى مُرَبَّعٍ آمِنٍ لِحِمَايَةِ صَدِيقِكَ مِنَ الْهُجُومْ!',
+    toneHint: 'Heroic, clear Arabic intro for Bodyguard defense mini-game',
+  },
+  bodyguard_success: {
+    key: 'bodyguard_success',
+    category: 'feedback',
+    textArVocalized: 'أَحْسَنْتَ يَا أَنَسْ، حَمَيْتَ صَدِيقَكَ بِشَجَاعَةٍ وَصَنَعْتَ دِرْعاً قَوِيّاً!',
+    toneHint: 'Proud, joyful praise when the bodyguard safely protects the friendly piece',
+  },
+  bodyguard_retry: {
+    key: 'bodyguard_retry',
+    category: 'feedback',
+    textArVocalized: 'جَرِّبْ مَرَّةً أُخْرَى يَا أَنَسْ، ابْحَثْ عَنْ مُرَبَّعٍ آمِنٍ يَحْمِي صَدِيقَكَ الْمُهَدَّدْ.',
+    toneHint: 'Gentle, encouraging retry cue for Bodyguard defense mini-game',
+  },
 };
 
 export const ALL_AUDIO_ENTRIES: AudioManifestEntry[] = Object.values(AUDIO_MANIFEST);
+
+export interface AudioManifestExportItem {
+  key: AudioKey;
+  category: AudioCategory;
+  text: string;
+}
+
+/**
+ * Pure serializer for Parent Gate "تصدير النصوص المشكّلة (JSON)".
+ * Exports every manifest clip with 100% vocalized Arabic text so batch TTS
+ * voice packs (or missing-only regeneration) drop into public/audio/*.mp3 cleanly.
+ */
+export function exportAudioManifestJsonPayload(
+  entries: readonly AudioManifestEntry[] = ALL_AUDIO_ENTRIES
+): AudioManifestExportItem[] {
+  return entries.map((entry) => ({
+    key: entry.key,
+    category: entry.category,
+    text: entry.textArVocalized,
+  }));
+}
 
 export const PRAISE_AUDIO_KEYS: AudioKey[] = [
   'praise_1',

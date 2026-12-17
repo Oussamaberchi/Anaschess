@@ -18,11 +18,18 @@ import {
 import type { PlayerProgress, PuzzleLevel, WorldId, WorldMeta } from '@/lib/chess-types';
 import { CURRICULUM_PUZZLES, WORLDS, getPuzzlesByWorld } from '@/lib/curriculum';
 import { isLevelUnlocked } from '@/lib/telemetry';
+import { DailyReviewCard } from './DailyReviewCard';
 
 interface AdventureMapProps {
   progress: PlayerProgress;
   unlockAllLevels: boolean;
   onSelectPuzzle: (puzzle: PuzzleLevel) => void;
+  dailyReviewSummary?: {
+    totalCount: number;
+    dueSrsCount: number;
+    quickRetryCount: number;
+  };
+  onStartDailyReview?: () => void;
 }
 
 const WORLD_ICONS: Record<WorldMeta['badgeIcon'], React.ComponentType<{ className?: string }>> = {
@@ -41,6 +48,8 @@ export const AdventureMap: React.FC<AdventureMapProps> = ({
   progress,
   unlockAllLevels,
   onSelectPuzzle,
+  dailyReviewSummary,
+  onStartDailyReview,
 }) => {
   const [selectedWorld, setSelectedWorld] = useState<WorldId | 'all'>('all');
 
@@ -68,6 +77,16 @@ export const AdventureMap: React.FC<AdventureMapProps> = ({
       }}
     >
       <div className="max-w-4xl mx-auto space-y-5">
+        {/* Daily Spaced Repetition Review Card ("مراجعة اليوم") */}
+        {dailyReviewSummary && dailyReviewSummary.totalCount > 0 && onStartDailyReview && (
+          <DailyReviewCard
+            totalCount={dailyReviewSummary.totalCount}
+            dueSrsCount={dailyReviewSummary.dueSrsCount}
+            quickRetryCount={dailyReviewSummary.quickRetryCount}
+            onStartReview={onStartDailyReview}
+          />
+        )}
+
         {/* Hero Callout Banner */}
         <div className="rounded-3xl bg-white border-2 border-emerald-300 shadow-md p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-right space-y-1">

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertCircle, CheckCircle2, Lightbulb, Loader2, Sparkles, Volume2 } from 'lucide-react';
+import { IllustratedAsset } from '@/src/components/IllustratedAsset';
 
 export type CoachBubbleTone = 'neutral' | 'success' | 'hint' | 'warning' | 'demo';
 
@@ -36,10 +37,13 @@ const CoachAvatarPortrait: React.FC<{ tone: CoachBubbleTone }> = ({ tone }) => {
       : '#3B596A';
 
   return (
-    <div
-      aria-hidden="true"
-      className="w-[62px] h-[72px] shrink-0 flex items-end justify-center select-none overflow-hidden"
-    >
+    <IllustratedAsset
+      src="/images/characters/coach.webp"
+      alt="مدرب الشطرنج"
+      testId="coach-avatar-asset"
+      className="w-[62px] h-[72px] shrink-0 rounded-xl select-none flex items-end justify-center"
+      imgClassName="w-full h-full object-cover rounded-xl drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+      fallbackSvg={
       <svg viewBox="0 0 64 72" className="w-full h-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
         {/* Shoulders / Sweater */}
         <path
@@ -123,7 +127,8 @@ const CoachAvatarPortrait: React.FC<{ tone: CoachBubbleTone }> = ({ tone }) => {
           />
         )}
       </svg>
-    </div>
+      }
+    />
   );
 };
 

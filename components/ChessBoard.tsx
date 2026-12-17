@@ -435,13 +435,57 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
         return (
           <svg
+            key={`attack-${attackArrow.from}-${attackArrow.to}`}
             data-testid="red-attack-arrow"
             data-from={attackArrow.from}
             data-to={attackArrow.to}
             viewBox="0 0 800 800"
             className="absolute inset-0 w-full h-full pointer-events-none z-30"
           >
-            <line
+            {/* Attacker origin ring */}
+            <motion.circle
+              cx={x1}
+              cy={y1}
+              r="40"
+              fill="#EF4444"
+              fillOpacity="0.18"
+              stroke="#DC2626"
+              strokeWidth="7"
+              initial={{ scale: 0.75, opacity: 0 }}
+              animate={{ scale: 1, opacity: 0.95 }}
+              transition={{ duration: 0.22 }}
+              style={{ transformOrigin: `${x1}px ${y1}px` }}
+            />
+            {/* Endangered target pulse ring */}
+            <motion.circle
+              cx={x2}
+              cy={y2}
+              r="42"
+              fill="#DC2626"
+              fillOpacity="0.22"
+              stroke="#FEE2E2"
+              strokeWidth="6"
+              strokeDasharray="14 10"
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: [0.95, 1.06, 0.98], opacity: 0.98 }}
+              transition={{ duration: 0.55, delay: 0.16 }}
+              style={{ transformOrigin: `${x2}px ${y2}px` }}
+            />
+            {/* Outer white outline for sharp contrast on dark or green squares */}
+            <motion.line
+              x1={startX}
+              y1={startY}
+              x2={shaftEndX}
+              y2={shaftEndY}
+              stroke="#FEF2F2"
+              strokeWidth="30"
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: 1, opacity: 0.88 }}
+              transition={{ duration: 0.34, ease: 'easeOut' }}
+            />
+            {/* Main vibrant red arrow shaft */}
+            <motion.line
               x1={startX}
               y1={startY}
               x2={shaftEndX}
@@ -449,15 +493,20 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
               stroke="#DC2626"
               strokeWidth="22"
               strokeLinecap="round"
-              opacity="0.92"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: 1, opacity: 0.96 }}
+              transition={{ duration: 0.34, ease: 'easeOut' }}
             />
-            <polygon
+            {/* Arrowhead */}
+            <motion.polygon
               points={`${tipX},${tipY} ${headLeftX},${headLeftY} ${headRightX},${headRightY}`}
               fill="#DC2626"
               stroke="#FEF2F2"
-              strokeWidth="4"
+              strokeWidth="5"
               strokeLinejoin="round"
-              opacity="0.96"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.98 }}
+              transition={{ duration: 0.18, delay: 0.18 }}
             />
           </svg>
         );

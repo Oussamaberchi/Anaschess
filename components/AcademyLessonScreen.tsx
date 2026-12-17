@@ -41,6 +41,11 @@ import {
 import { computeSolveBadges } from '@/lib/board-badges';
 import { soundEngine } from '@/lib/sound-effects';
 import { voicePlayer } from '@/src/utils/voicePlayer';
+import {
+  inferSkillFromAcademy,
+  type ChessSkillId,
+} from '@/src/utils/learningStats';
+import type { MixSkillRevealMeta } from '@/src/engine/mixModeEngine';
 import { ChessBoard } from './ChessBoard';
 import { ChessPieceSvg } from './ChessPieces';
 import { CoachSpeechSlot, type CoachBubbleTone } from './CoachSpeechSlot';
@@ -61,6 +66,21 @@ interface AcademyLessonScreenProps {
   ) => void;
   onNextLesson: () => void;
   onBackToMap: () => void;
+  /** Optional custom intro clip (e.g., srs_review_intro or focused_session_intro) */
+  customIntroAudioKey?: AudioKey;
+  /** Optional custom completion clip (e.g., srs_review_complete or mix_complete) */
+  customCompleteAudioKey?: AudioKey;
+  /** Skip Show-Then-Do Intro Demo (used for SRS Review, Focused Practice, & Mix Mode) */
+  skipIntroDemo?: boolean;
+  /** Zero-Spoiler Mix Mode skill reveal map keyed by drillId */
+  mixRevealByDrillId?: Record<string, MixSkillRevealMeta>;
+  /** Automatic skill & SRS telemetry callback fired whenever a drill is solved */
+  onDrillOutcome?: (outcome: {
+    drillId: string;
+    skillId: ChessSkillId;
+    firstTry: boolean;
+    lessonId: string;
+  }) => void;
 }
 
 const PROCEDURAL_PIECE_CHOICES: Array<{ piece: PieceSymbol; labelAr: string }> = [
@@ -83,6 +103,11 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   onLessonCompleted,
   onNextLesson,
   onBackToMap,
+  customIntroAudioKey,
+  customCompleteAudioKey,
+  skipIntroDemo = false,
+  mixRevealByDrillId,
+  onDrillOutcome,
 }) => {
   const rankMeta = useMemo(() => getAcademyRankById(lesson.rankId), [lesson.rankId]);
   const isBossLesson = Boolean(lesson.isBoss);
@@ -125,9 +150,14 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   const [solvedWasCheckmate, setSolvedWasCheckmate] = useState(false);
   const [lessonCompleted, setLessonCompleted] = useState(false);
 
-  // Interactive 2.5s Show-Then-Do Intro Demo before Drill 1 (non-Boss lessons)
-  const [introDemoActive, setIntroDemoActive] = useState<boolean>(() => !isBossLesson);
+  // Interactive 2.5s Show-Then-Do Intro Demo before Drill 1 (non-Boss regular lessons)
+  const [introDemoActive, setIntroDemoActive] = useState<boolean>(
+    () => !isBossLesson && !skipIntroDemo && !customIntroAudioKey
+  );
   const [introDemoRunKey, setIntroDemoRunKey] = useState<number>(0);
+  const customIntroPlayedRef = useRef(false);
+  const drillMistakesRef = useRef(0);
+  const drillHintsRef = useRef(0);
   const [introDemoFen, setIntroDemoFen] = useState<string | null>(null);
 
   // Boss Challenge 3-Heart state
@@ -255,17 +285,22 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     bossFailed,
   ]);
 
-  // Auto-play pre-generated Arabic instruction clip (or Boss intro on Boss Stage 1) once child takes control
+  // Auto-play pre-generated Arabic instruction clip (or custom SRS/Focused intro, or Boss intro)
   useEffect(() => {
     if (!voiceCoachEnabled || lessonCompleted || bossFailed || introDemoActive) return;
-    const keyToPlay: AudioKey =
-      isBossLesson && drillIdx === 0 && !bossIntroPlayedRef.current
-        ? getBossIntroAudioKey(lesson.rankId)
-        : currentAudioKey;
-    if (isBossLesson && drillIdx === 0) {
-      bossIntroPlayedRef.current = true;
+    let keyToPlay: AudioKey = currentAudioKey;
+    let markCustomIntro = false;
+    let markBossIntro = false;
+    if (customIntroAudioKey && drillIdx === 0 && !customIntroPlayedRef.current) {
+      keyToPlay = customIntroAudioKey;
+      markCustomIntro = true;
+    } else if (isBossLesson && drillIdx === 0 && !bossIntroPlayedRef.current) {
+      keyToPlay = getBossIntroAudioKey(lesson.rankId);
+      markBossIntro = true;
     }
     const t = window.setTimeout(() => {
+      if (markCustomIntro) customIntroPlayedRef.current = true;
+      if (markBossIntro) bossIntroPlayedRef.current = true;
       voicePlayer.play(keyToPlay);
     }, 180);
     return () => {
@@ -274,6 +309,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   }, [
     currentDrill.id,
     currentAudioKey,
+    customIntroAudioKey,
     drillIdx,
     isBossLesson,
     lesson.rankId,
@@ -332,6 +368,8 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
       setSolvedWasCheckmate(false);
       setHintLevel(0);
       setConsecutiveMistakes(0);
+      drillMistakesRef.current = 0;
+      drillHintsRef.current = 0;
       setShakingSquare(null);
       setIsBusy(false);
     },
@@ -411,6 +449,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     const nextLevel: 1 | 2 = hintLevel === 0 ? 1 : 2;
     setHintLevel(nextLevel);
     setHintsUsed((h) => h + 1);
+    drillHintsRef.current += 1;
     if (voiceCoachEnabled) {
       voicePlayer.play('hint_prompt', true);
     }
@@ -448,7 +487,9 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
       soundEngine.playVictory();
       if (voiceCoachEnabled) {
         voicePlayer.play(
-          isBossLesson
+          customCompleteAudioKey
+            ? customCompleteAudioKey
+            : isBossLesson
             ? getRankVictoryAudioKey(lesson.rankId)
             : lesson.order === 6
             ? 'rank_complete'
@@ -490,6 +531,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
       setDangerAttackers(evalResult.dangerAttackers ?? []);
       setTotalMistakes((m) => m + 1);
       setConsecutiveMistakes((c) => c + 1);
+      drillMistakesRef.current += 1;
 
       let outOfHearts = false;
       if (isBossLesson) {
@@ -529,7 +571,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
             setBossFailed(true);
           }
         },
-        outOfHearts ? 950 : evalResult.dangerArrow ? 1350 : 1150
+        outOfHearts ? 1050 : evalResult.dangerArrow ? 1400 : 1200
       );
       return;
     }
@@ -594,6 +636,14 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     setSolvedWasCheckmate(isMate);
     setDrillSolvedFlash(true);
     soundEngine.playStar();
+
+    const mixMeta = mixRevealByDrillId?.[currentDrill.id];
+    onDrillOutcome?.({
+      drillId: currentDrill.id,
+      skillId: mixMeta ? mixMeta.skillId : inferSkillFromAcademy(lesson, currentDrill),
+      firstTry: drillMistakesRef.current === 0 && drillHintsRef.current === 0,
+      lessonId: mixMeta ? mixMeta.sourceLessonId : lesson.id,
+    });
 
     if (voiceCoachEnabled) {
       voicePlayer.play(getPraiseAudioKey(drillIdx));
@@ -668,6 +718,15 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
       };
     }
     if (drillSolvedFlash) {
+      const mixReveal = mixRevealByDrillId?.[currentDrill.id];
+      if (mixReveal) {
+        return {
+          title: `✓ ${mixReveal.badgeAr}`,
+          text: mixReveal.praiseAr,
+          tone: 'success',
+          replayKey: getPraiseAudioKey(drillIdx),
+        };
+      }
       return {
         title: solvedWasCheckmate ? 'كش مات رائع!' : 'أحسنت يا أنس!',
         text: solvedWasCheckmate
@@ -702,6 +761,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   }, [
     introDemoActive,
     lesson.introDemoCaptionAr,
+    currentDrill.id,
     currentDrill.instructionAr,
     currentDrill.hintAr,
     introDemoAudioKey,
@@ -712,6 +772,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     suboptimalMessage,
     hintsDisabled,
     hintLevel,
+    mixRevealByDrillId,
   ]);
 
   // ==================== BOSS FAILED / LESSON COMPLETED VIEWS ====================
@@ -1120,7 +1181,15 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
           <div className="flex items-center justify-between text-xs font-extrabold tabular-nums">
             <div className="flex items-center gap-2">
               <span className="text-white">
-                {isBossLesson ? 'تحدي الزعيم' : rankMeta?.titleAr}
+                {customIntroAudioKey === 'mix_mode_intro'
+                  ? 'التحدي المختلط'
+                  : customIntroAudioKey === 'srs_review_intro'
+                    ? 'مراجعة متباعدة'
+                    : customIntroAudioKey === 'focused_session_intro'
+                      ? 'جلسة مركّزة'
+                      : isBossLesson
+                        ? 'تحدي الزعيم'
+                        : rankMeta?.titleAr}
               </span>
               {drillSolvedFlash && (
                 <span className="text-[#81B64C] font-black">+1</span>

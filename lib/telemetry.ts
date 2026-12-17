@@ -26,6 +26,8 @@ export function createInitialProgress(): PlayerProgress {
     levels: {},
     learnLevels: {},
     masteryBadges: [],
+    completedStories: [],
+    seenStoryPrompts: [],
     gems: 0,
     drillStreak: 0,
     bestDrillStreak: 0,
@@ -103,6 +105,8 @@ export function loadProgress(): PlayerProgress {
     levels: { ...base.levels, ...(parsed.levels ?? {}) },
     learnLevels: { ...base.learnLevels, ...(parsed.learnLevels ?? {}) },
     masteryBadges: parsed.masteryBadges ?? base.masteryBadges,
+    completedStories: parsed.completedStories ?? base.completedStories,
+    seenStoryPrompts: parsed.seenStoryPrompts ?? base.seenStoryPrompts,
   };
 }
 

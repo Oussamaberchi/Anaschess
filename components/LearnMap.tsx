@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import {
   Award,
+  BookOpen,
   Castle,
   Check,
   Crown,
@@ -22,6 +23,7 @@ import {
 import { getRankCompletedCount, isAcademyLessonUnlocked } from '@/lib/academy-evaluator';
 import { PIECE_ORDER, PIECE_STORIES } from '@/lib/piece-stories';
 import { ChessPieceSvg } from './ChessPieces';
+import { DailyReviewCard } from './DailyReviewCard';
 
 interface LearnMapProps {
   progress: PlayerProgress;
@@ -29,6 +31,13 @@ interface LearnMapProps {
   dailyLessonsToday: number;
   onSelectLesson: (lesson: AcademyLesson) => void;
   onOpenPlayground: () => void;
+  onOpenStories: () => void;
+  dailyReviewSummary?: {
+    totalCount: number;
+    dueSrsCount: number;
+    quickRetryCount: number;
+  };
+  onStartDailyReview?: () => void;
 }
 
 const WINDING_OFFSETS = [
@@ -46,6 +55,9 @@ export const LearnMap: React.FC<LearnMapProps> = ({
   dailyLessonsToday,
   onSelectLesson,
   onOpenPlayground,
+  onOpenStories,
+  dailyReviewSummary,
+  onStartDailyReview,
 }) => {
   const nextRecommendedLesson = useMemo(() => {
     const next = ALL_ACADEMY_LESSONS.find(
@@ -75,6 +87,16 @@ export const LearnMap: React.FC<LearnMapProps> = ({
       }}
     >
       <div className="max-w-4xl mx-auto space-y-5">
+        {/* Daily Spaced Repetition Review Card ("مراجعة اليوم") */}
+        {dailyReviewSummary && dailyReviewSummary.totalCount > 0 && onStartDailyReview && (
+          <DailyReviewCard
+            totalCount={dailyReviewSummary.totalCount}
+            dueSrsCount={dailyReviewSummary.dueSrsCount}
+            quickRetryCount={dailyReviewSummary.quickRetryCount}
+            onStartReview={onStartDailyReview}
+          />
+        )}
+
         {/* Hero Callout Card */}
         <div className="rounded-3xl bg-white/95 border-2 border-emerald-300 shadow-md p-4 sm:p-6 flex flex-col lg:flex-row items-center justify-between gap-4">
           <div className="text-center lg:text-right space-y-1">
@@ -109,9 +131,25 @@ export const LearnMap: React.FC<LearnMapProps> = ({
 
             <button
               type="button"
+              data-testid="open-stories-btn"
+              onClick={onOpenStories}
+              className="min-h-[54px] px-4 py-3 rounded-2xl bg-violet-500 hover:bg-violet-600 active:translate-y-0.5 text-white font-extrabold text-base flex items-center justify-center gap-2 border-b-4 border-violet-700 transition-all whitespace-nowrap"
+            >
+              <BookOpen className="w-5 h-5" />
+              <span>القصص</span>
+              <span
+                dir="ltr"
+                className="text-xs font-black bg-white/20 px-1.5 py-0.5 rounded-lg tabular-nums"
+              >
+                {(progress.completedStories ?? []).length}/6
+              </span>
+            </button>
+
+            <button
+              type="button"
               data-testid="open-playground-btn"
               onClick={onOpenPlayground}
-              className="min-h-[54px] px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 active:translate-y-0.5 text-white font-extrabold text-base flex items-center justify-center gap-2 border-b-4 border-sky-700 transition-all whitespace-nowrap"
+              className="min-h-[54px] px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 active:translate-y-0.5 text-white font-extrabold text-base flex items-center justify-center gap-2 border-b-4 border-sky-700 transition-all whitespace-nowrap"
             >
               <Sparkles className="w-5 h-5" />
               <span>ملعب القطع الحر</span>

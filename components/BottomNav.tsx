@@ -17,7 +17,7 @@ const TABS: Array<{
   { id: 'learn', labelAr: 'تعلّم', icon: BookOpen },
   { id: 'map', labelAr: 'المسار', icon: Map },
   { id: 'match', labelAr: 'مباراة', icon: Swords },
-  { id: 'drill', labelAr: 'تحدي سريع', icon: Zap },
+  { id: 'drill', labelAr: 'الألعاب', icon: Zap },
   { id: 'parent', labelAr: 'لوحة الأب', icon: ShieldCheck },
 ];
 

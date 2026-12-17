@@ -69,6 +69,10 @@ export interface PlayerProgress {
   levels: Record<string, LevelProgress>;
   learnLevels: Record<string, LevelProgress>;
   masteryBadges: PieceSymbol[];
+  /** Piece stories where Anas completed Slide 3 and earned the Hero Sticker */
+  completedStories?: PieceSymbol[];
+  /** Rank 1 pieces where the first-time auto-offered story prompt has already been seen/skipped */
+  seenStoryPrompts?: PieceSymbol[];
   gems: number;
   drillStreak: number;
   bestDrillStreak: number;

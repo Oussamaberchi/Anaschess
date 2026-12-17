@@ -79,10 +79,15 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
   const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(
     null
   );
+  const [previewFen, setPreviewFen] = useState<string | null>(null);
+  const [attackArrow, setAttackArrow] = useState<{ from: Square; to: Square } | null>(null);
+  const [dangerAttackers, setDangerAttackers] = useState<Square[]>([]);
+  const [suboptimalSquare, setSuboptimalSquare] = useState<Square | null>(null);
 
   const attemptStartRef = useRef<number>(0);
   const sessionStartRef = useRef<number>(0);
   const idleSecondsRef = useRef<number>(0);
+  const snapBackTimerRef = useRef<number | null>(null);
 
   const worldMeta = useMemo(() => WORLDS.find((w) => w.id === puzzle.world)!, [puzzle.world]);
 
@@ -91,6 +96,9 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
     sessionStartRef.current = Date.now();
     idleSecondsRef.current = 0;
     return () => {
+      if (snapBackTimerRef.current !== null) {
+        window.clearTimeout(snapBackTimerRef.current);
+      }
       voicePlayer.stop();
       const elapsedMin = (Date.now() - sessionStartRef.current) / 60000;
       onSessionTime(elapsedMin);
@@ -212,24 +220,56 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
 
       const nextWrong = wrongAttempts + 1;
       setWrongAttempts(nextWrong);
-      soundEngine.playError();
       attemptStartRef.current = Date.now();
 
+      // Active Recall: show Cause-and-Effect Red Attack Arrow from attacking enemy piece (~1400ms)
+      // WITHOUT revealing the solution, then smoothly snap piece back!
+      const directAttackers = chess.attackers(to, 'b');
+      const resolvedAttackers =
+        directAttackers.length > 0 ? directAttackers : blunderCheck.attackers;
+
+      if (resolvedAttackers.length > 0) {
+        if (snapBackTimerRef.current !== null) {
+          window.clearTimeout(snapBackTimerRef.current);
+        }
+        soundEngine.playHmm();
+        if (settings.voiceCoachEnabled) {
+          voicePlayer.play('retry_danger', true);
+        }
+        setPreviewFen(chess.fen());
+        setSuboptimalSquare(to);
+        setAttackArrow({ from: resolvedAttackers[0], to });
+        setDangerAttackers(resolvedAttackers);
+        setFeedbackTone('error');
+        setFeedbackMsg(
+          blunderCheck.isBlunder
+            ? blunderCheck.reasonAr
+            : 'انتبه! هذا المربع مهدّد بقطعة الخصم — جرّب نقلة آمنة!'
+        );
+        snapBackTimerRef.current = window.setTimeout(() => {
+          setPreviewFen(null);
+          setSuboptimalSquare(null);
+          setAttackArrow(null);
+          setDangerAttackers([]);
+          snapBackTimerRef.current = null;
+        }, 1400);
+        return;
+      }
+
+      soundEngine.playError();
       setShakingSquare(from);
       window.setTimeout(() => setShakingSquare(null), 320);
 
-      if (nextWrong === 2 && hintLevel < 1) {
-        setHintLevel(1);
-        setHintsUsed((h) => Math.max(h, 1));
-      } else if (nextWrong >= 3 && hintLevel < 2) {
-        setHintLevel(2);
-        setHintsUsed((h) => Math.max(h, 2));
-      }
-
       if (chess.isStalemate()) {
+        if (settings.voiceCoachEnabled) {
+          voicePlayer.play('retry_stalemate', true);
+        }
         setFeedbackTone('error');
         setFeedbackMsg('هذه النقلة تعطي تعادلاً — اختر نقلة تعطي كش ملك.');
       } else {
+        if (settings.voiceCoachEnabled) {
+          voicePlayer.play('retry_better', true);
+        }
         setFeedbackTone('error');
         setFeedbackMsg('جرّب نقلة أقوى يا بطل!');
       }
@@ -440,15 +480,18 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
       {/* 3. CHESSBOARD ZONE */}
       <div className="relative w-full max-w-[min(480px,calc(100dvh-268px))] mx-auto aspect-square shrink-0">
         <ChessBoard
-          fen={fen}
+          fen={previewFen ?? fen}
           playerColor="w"
           className="relative select-none w-full h-full aspect-square"
-          interactive={!isWaitingBot && !isSolved}
+          interactive={!isWaitingBot && !isSolved && !previewFen}
           showCoordinates={settings.showCoordinates}
           visionHelperEnabled={settings.visionHelperEnabled}
-          showLegalDots={!isSolved && (puzzle.order === 1 || hintLevel >= 1)}
+          showLegalDots={!isSolved && !previewFen && (puzzle.order === 1 || hintLevel >= 1)}
           shakingSquare={shakingSquare}
           lastMove={lastMove}
+          suboptimalSquare={suboptimalSquare}
+          attackArrow={attackArrow}
+          blunderAttackerSquares={dangerAttackers}
           hintFromSquare={!isSolved ? hintFromSquare : null}
           hintToSquare={!isSolved ? hintToSquare : null}
           squareBadges={squareBadges}
