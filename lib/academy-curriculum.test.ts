@@ -19,6 +19,7 @@ import {
 import {
   ALL_AUDIO_ENTRIES,
   AUDIO_MANIFEST,
+  getLessonDemoAudioKey,
 } from '../src/data/audioManifest';
 import {
   applyOpponentReply,
@@ -371,15 +372,69 @@ test('Academy progression unlocks Rank Boss after Lesson 6 and next Rank after c
   assert.equal(isAcademyLessonUnlocked(RANK2_LESSONS[0], progress, false), true);
 });
 
-test('Static Arabic audio manifest has vocalized entries and every drill across all 42 Academy nodes maps to a valid audioKey', () => {
-  assert.ok(ALL_AUDIO_ENTRIES.length >= 32, 'Manifest should contain at least 32 voice clips');
-  const tashkeelRegex = /[\u064B-\u0652]/;
+test('Static Arabic audio manifest has 90 vocalized entries (30 demos, 4 mini-games, granular drills) and every drill across all 42 Academy nodes maps to a valid audioKey', () => {
+  assert.equal(ALL_AUDIO_ENTRIES.length, 90, 'Manifest must contain exactly 90 voice clips');
+  const demoEntries = ALL_AUDIO_ENTRIES.filter((e) => e.category === 'demo');
+  assert.equal(demoEntries.length, 30, 'Manifest must contain 30 Lesson Intro Demo clips');
+  const miniGameEntries = ALL_AUDIO_ENTRIES.filter((e) => e.category === 'minigame');
+  assert.equal(miniGameEntries.length, 4, 'Manifest must contain 4 Mini-Game Intro clips');
+
+  const tashkeelRegex = /[\u064B-\u0652]/g;
+  const arabicLetterRegex = /[\u0621-\u064A]/g;
+  const stripDiacritics = (s: string) => s.replace(/[\u064B-\u065F]/g, '');
+
   for (const entry of ALL_AUDIO_ENTRIES) {
+    const text = entry.textArVocalized;
+    const letters = text.match(arabicLetterRegex) ?? [];
+    const marks = text.match(tashkeelRegex) ?? [];
     assert.ok(
-      tashkeelRegex.test(entry.textArVocalized),
+      marks.length > 0,
       `Audio entry ${entry.key} must include Arabic Tashkeel vocalization`
     );
+    const ratio = marks.length / Math.max(1, letters.length);
+    assert.ok(
+      ratio >= 0.55,
+      `Audio entry ${entry.key} must be fully vocalized (Tashkeel ratio ${ratio.toFixed(2)} < 0.55): ${text}`
+    );
+
+    // Every mention of أنس must be explicitly vocalized as أَنَسْ
+    if (stripDiacritics(text).includes('أنس')) {
+      assert.ok(
+        text.includes('أَنَسْ'),
+        `Audio entry ${entry.key} must vocalize the child's name explicitly as أَنَسْ: ${text}`
+      );
+    }
+
+    // Smooth cadence: zero mid-sentence exclamation marks, max one internal pause
+    const withoutFinalPunct = text.replace(/[.!؟]$/, '');
+    assert.equal(
+      withoutFinalPunct.includes('!'),
+      false,
+      `Audio entry ${entry.key} must not contain mid-sentence exclamation marks: ${text}`
+    );
+    const internalPauses = (withoutFinalPunct.match(/[،؛؟]/g) ?? []).length;
+    assert.ok(
+      internalPauses <= 1,
+      `Audio entry ${entry.key} has too many internal pauses (${internalPauses}): ${text}`
+    );
   }
+
+  // Every Rank 1–5 lesson maps to its exact demo_rX_lY clip
+  for (let r = 1; r <= 5; r++) {
+    for (let l = 1; l <= 6; l++) {
+      const expected = `demo_r${r}_l${l}`;
+      assert.equal(getLessonDemoAudioKey(`r${r}-l${l}`), expected);
+      assert.ok(expected in AUDIO_MANIFEST, `${expected} must exist in AUDIO_MANIFEST`);
+    }
+  }
+
+  // Granular drill keys wired to exact drills
+  assert.equal(RANK1_LESSONS[0].drills[1].audioKey, 'rook_blocked_path');
+  assert.equal(RANK1_LESSONS[1].drills[0].audioKey, 'bishop_same_color');
+  assert.equal(RANK1_LESSONS[4].drills[1].audioKey, 'pawn_double_step');
+  assert.equal(RANK1_LESSONS[5].drills[1].audioKey, 'knight_jump_over');
+  assert.equal(RANK5_LESSONS[3].drills[0].audioKey, 'tactic_pin_skewer');
+  assert.equal(RANK5_LESSONS[4].drills[0].audioKey, 'tactic_pin_skewer');
 
   for (const lesson of ALL_ACADEMY_LESSONS) {
     for (const drill of lesson.drills) {

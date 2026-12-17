@@ -11,6 +11,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { PlayerProgress, PlayerSettings, TelemetryData } from '@/lib/chess-types';
+import { AudioHealthCheck } from './AudioHealthCheck';
 
 interface ParentDashboardProps {
   progress: PlayerProgress;
@@ -242,6 +243,9 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
             <span>إعادة ضبط</span>
           </button>
         </div>
+
+        {/* Production Audio Files Health Check (90 static .mp3 clips) */}
+        <AudioHealthCheck />
       </div>
 
       {/* Reset Confirmation Modal */}

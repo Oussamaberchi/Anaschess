@@ -12,11 +12,14 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Volume2,
 } from 'lucide-react';
 import type { BotLevel, MatchMode, PlayerSettings } from '@/lib/chess-types';
 import { BOTS, MATCH_MODES, chooseBotMove } from '@/lib/chess-bot';
 import { evaluateBlunderGuard, hasMissedFreeCapture } from '@/lib/chess-helpers';
 import { soundEngine } from '@/lib/sound-effects';
+import type { AudioKey } from '@/src/data/audioManifest';
+import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessBoard } from './ChessBoard';
 import { ChessPieceSvg } from './ChessPieces';
 import { PromotionModal } from './PromotionModal';
@@ -89,10 +92,14 @@ export const RealMatchArena: React.FC<RealMatchArenaProps> = ({
     sessionStartRef.current = Date.now();
     return () => {
       if (botTimerRef.current) window.clearTimeout(botTimerRef.current);
+      voicePlayer.stop();
       const elapsed = (Date.now() - sessionStartRef.current) / 60000;
       onSessionTime(elapsed);
     };
   }, [onSessionTime]);
+
+  const activeMatchIntroAudioKey: AudioKey =
+    selectedMode === 'pawns' ? 'minigame_pawn_wars' : 'minigame_friendly_bot';
 
   const activeModeMeta = useMemo(
     () => MATCH_MODES.find((m) => m.id === selectedMode) ?? MATCH_MODES[3],
@@ -154,6 +161,10 @@ export const RealMatchArena: React.FC<RealMatchArenaProps> = ({
     setPhase('playing');
     turnStartRef.current = Date.now();
     soundEngine.playSelect();
+    if (settings.voiceCoachEnabled) {
+      const introKey: AudioKey = mode === 'pawns' ? 'minigame_pawn_wars' : 'minigame_friendly_bot';
+      voicePlayer.play(introKey);
+    }
   };
 
   const finishGame = (
@@ -462,13 +473,25 @@ export const RealMatchArena: React.FC<RealMatchArenaProps> = ({
             </div>
           </div>
 
-          {/* Captured White pieces (by Black) */}
-          <div className="flex items-center gap-0.5 flex-wrap max-w-[140px]">
-            {capturedSummary.capturedByBlack.map((t, i) => (
-              <div key={i} className="w-5 h-5">
-                <ChessPieceSvg type={t} color="w" />
-              </div>
-            ))}
+          <div className="flex items-center gap-2">
+            {/* Captured White pieces (by Black) */}
+            <div className="flex items-center gap-0.5 flex-wrap max-w-[140px]">
+              {capturedSummary.capturedByBlack.map((t, i) => (
+                <div key={i} className="w-5 h-5">
+                  <ChessPieceSvg type={t} color="w" />
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              data-testid="match-replay-audio-btn"
+              onClick={() => voicePlayer.play(activeMatchIntroAudioKey, true)}
+              aria-label="اسمع شرح المباراة مرة أخرى"
+              className="min-h-[40px] px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-extrabold text-xs flex items-center gap-1 shrink-0 transition-colors"
+            >
+              <Volume2 className="w-4 h-4 text-emerald-700" />
+              <span className="hidden sm:inline">اسمع الشرح</span>
+            </button>
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 // Lightweight Offline Service Worker for "شطرنج أنس"
-// Uses Network-First for HTML & /_next/static/* to prevent stale-chunk React hydration mismatches,
-// while preserving full offline fallback and Cache-First for /audio/* and /icons/*.
-const CACHE_VERSION = 'anas-chess-v3';
+// Uses Cache-First for /audio/*.mp3 & static icons/manifest, and Network-First
+// for page navigations & /_next/static/* to prevent stale-chunk hydration issues.
+const CACHE_VERSION = 'anaschess-v4';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const AUDIO_CACHE = `${CACHE_VERSION}-audio`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;

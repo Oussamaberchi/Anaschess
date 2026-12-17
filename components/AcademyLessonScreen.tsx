@@ -24,7 +24,13 @@ import {
   type AcademyDrill,
   type AcademyLesson,
 } from '@/src/data/curriculum';
-import { getPraiseAudioKey, type AudioKey } from '@/src/data/audioManifest';
+import {
+  getBossIntroAudioKey,
+  getLessonDemoAudioKey,
+  getPraiseAudioKey,
+  getRankVictoryAudioKey,
+  type AudioKey,
+} from '@/src/data/audioManifest';
 import { generateProceduralSession } from '@/src/engine/proceduralDrills';
 import {
   applyOpponentReply,
@@ -157,6 +163,11 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     () => resolveDrillAudioKey(currentDrill, lesson.id),
     [currentDrill, lesson.id]
   );
+  const introDemoAudioKey: AudioKey | null = useMemo(
+    () => getLessonDemoAudioKey(lesson.id),
+    [lesson.id]
+  );
+  const bossIntroPlayedRef = useRef(false);
 
   // Compute the animated demo move & post-move FEN for Drill 1 Show-Then-Do preview
   const introDemoMove = useMemo(() => {
@@ -200,11 +211,38 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     };
   }, [introDemoActive, introDemoRunKey, introAfterMoveFen]);
 
-  // Auto-play pre-generated Arabic instruction clip once child takes control (after Intro Demo)
+  // Auto-play Lesson Intro Demo clip (`demo_rX_lY` or Rank 6 mini-game intro) when Intro Demo starts
+  useEffect(() => {
+    if (!voiceCoachEnabled || !introDemoActive || !introDemoAudioKey || lessonCompleted || bossFailed) {
+      return;
+    }
+    const t = window.setTimeout(() => {
+      voicePlayer.play(introDemoAudioKey);
+    }, 160);
+    return () => {
+      window.clearTimeout(t);
+    };
+  }, [
+    introDemoActive,
+    introDemoAudioKey,
+    introDemoRunKey,
+    voiceCoachEnabled,
+    lessonCompleted,
+    bossFailed,
+  ]);
+
+  // Auto-play pre-generated Arabic instruction clip (or Boss intro on Boss Stage 1) once child takes control
   useEffect(() => {
     if (!voiceCoachEnabled || lessonCompleted || bossFailed || introDemoActive) return;
+    const keyToPlay: AudioKey =
+      isBossLesson && drillIdx === 0 && !bossIntroPlayedRef.current
+        ? getBossIntroAudioKey(lesson.rankId)
+        : currentAudioKey;
+    if (isBossLesson && drillIdx === 0) {
+      bossIntroPlayedRef.current = true;
+    }
     const t = window.setTimeout(() => {
-      voicePlayer.play(currentAudioKey);
+      voicePlayer.play(keyToPlay);
     }, 180);
     return () => {
       window.clearTimeout(t);
@@ -213,6 +251,9 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   }, [
     currentDrill.id,
     currentAudioKey,
+    drillIdx,
+    isBossLesson,
+    lesson.rankId,
     voiceCoachEnabled,
     lessonCompleted,
     bossFailed,
@@ -267,6 +308,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
 
   const handleStartFromIntroDemo = () => {
     soundEngine.playSelect();
+    voicePlayer.stop();
     setIntroDemoFen(null);
     setIntroDemoActive(false);
   };
@@ -275,6 +317,9 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     soundEngine.playSelect();
     setIntroDemoFen(null);
     setIntroDemoRunKey((k) => k + 1);
+    if (introDemoAudioKey) {
+      voicePlayer.play(introDemoAudioKey, true);
+    }
   };
 
   const handleRestartCurrentDrill = () => {
@@ -377,7 +422,9 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
       soundEngine.playHmm();
       if (voiceCoachEnabled) {
         const isStalemate = new Chess(evalResult.previewFen).isStalemate();
-        const retryKey: AudioKey = isStalemate
+        const retryKey: AudioKey = isBossLesson
+          ? 'boss_heart_lost'
+          : isStalemate
           ? 'retry_stalemate'
           : evalResult.dangerArrow
           ? 'retry_danger'
@@ -484,7 +531,13 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
         const gems = (isBossLesson ? 18 : 8) + stars * 3;
         soundEngine.playVictory();
         if (voiceCoachEnabled) {
-          voicePlayer.play(isBossLesson || lesson.order === 6 ? 'rank_complete' : 'lesson_complete');
+          voicePlayer.play(
+            isBossLesson
+              ? getRankVictoryAudioKey(lesson.rankId)
+              : lesson.order === 6
+              ? 'rank_complete'
+              : 'lesson_complete'
+          );
         }
         onLessonCompleted(lesson, stars, gems, totalMistakes);
       }
@@ -709,7 +762,19 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0 flex-wrap">
+              {introDemoAudioKey && (
+                <button
+                  type="button"
+                  data-testid="intro-demo-speak-btn"
+                  onClick={() => voicePlayer.play(introDemoAudioKey, true)}
+                  aria-label="اسمع الشرح مرة أخرى"
+                  className="min-h-[44px] px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-emerald-900 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Volume2 className="w-4 h-4 text-emerald-700" />
+                  <span>اسمع مرة أخرى</span>
+                </button>
+              )}
               <button
                 type="button"
                 data-testid="intro-demo-replay-btn"

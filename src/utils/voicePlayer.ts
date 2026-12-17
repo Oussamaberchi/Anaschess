@@ -1,45 +1,27 @@
 import type { AudioKey } from '@/src/data/audioManifest';
 import { soundEngine } from '@/lib/sound-effects';
 
-export type StaticAudioExt = '.wav' | '.webm' | '.mp3' | '.m4a';
+export const STATIC_AUDIO_EXT = '.mp3' as const;
 
 /**
- * Recorded clips exported from our Mic Recorder were encoded as 24kHz mono `.wav`
- * (with `.webm` fallback when AudioContext decoding was unavailable).
- * Prioritize `.wav` first, then cleanly fall back across `.webm`, `.mp3`, and `.m4a`.
+ * Pure helper returning the direct static MP3 path for any audio key.
+ * Locked strictly to `.mp3` for zero-404, instant playback.
  */
-export const DEFAULT_EXT_ORDER: readonly StaticAudioExt[] = ['.wav', '.webm', '.mp3', '.m4a'];
-
-/**
- * Pure helper returning the ordered list of extensions to try for a clip.
- * Once any clip succeeds during the session, `detectedExt` is placed first so
- * subsequent clips load directly without repeated 404 probes.
- */
-export function getAudioExtensionCandidates(
-  detectedExt: StaticAudioExt | null
-): StaticAudioExt[] {
-  if (!detectedExt) {
-    return [...DEFAULT_EXT_ORDER];
-  }
-  return [detectedExt, ...DEFAULT_EXT_ORDER.filter((ext) => ext !== detectedExt)];
+export function getAudioUrl(audioKey: AudioKey): string {
+  return `/audio/${audioKey}${STATIC_AUDIO_EXT}`;
 }
 
 /**
- * Zero-latency, offline-ready Pre-generated Static Audio Manager.
- * - Prioritizes `.wav` (our recorded ZIP export format) with clean fallback across
- *   `['.wav', '.webm', '.mp3', '.m4a']`.
- * - Remembers the first working extension in memory for the session to avoid repeated 404s.
+ * Zero-latency, offline-ready Pre-generated Static MP3 Audio Manager.
+ * - Loads `/audio/${audioKey}.mp3` directly (zero extension probing, zero 404 cascades).
  * - Unlocks both Web AudioContext and HTML5 Audio on the first `pointerdown` / `touchstart`.
- * - Zero `window.speechSynthesis` fallback: if an audio file is missing, fails silently
- *   while keeping Web Audio SFX active.
+ * - Fails silently if a file is missing while keeping Web Audio SFX active.
  */
 class StaticVoicePlayer {
   private enabled = true;
   private unlocked = false;
   private unlockListenerAttached = false;
-  private detectedExt: StaticAudioExt | null = null;
   private cache = new Map<AudioKey, HTMLAudioElement>();
-  private triedExts = new Map<AudioKey, Set<StaticAudioExt>>();
   private missingKeys = new Set<AudioKey>();
   private activeAudio: HTMLAudioElement | null = null;
   private pendingKey: AudioKey | null = null;
@@ -63,7 +45,6 @@ class StaticVoicePlayer {
       window.removeEventListener('touchstart', handleFirstInteraction, true);
       window.removeEventListener('keydown', handleFirstInteraction, true);
 
-      // If a clip was queued before audio unlock and voice is enabled, play it now
       if (this.pendingKey && this.enabled) {
         const queued = this.pendingKey;
         this.pendingKey = null;
@@ -88,98 +69,40 @@ class StaticVoicePlayer {
     return this.enabled;
   }
 
-  getDetectedExtension(): StaticAudioExt | null {
-    return this.detectedExt;
-  }
-
-  private pickNextExtension(audioKey: AudioKey): StaticAudioExt | null {
-    const tried = this.triedExts.get(audioKey);
-    const candidates = getAudioExtensionCandidates(this.detectedExt);
-    for (const ext of candidates) {
-      if (!tried || !tried.has(ext)) {
-        return ext;
-      }
-    }
-    return null;
-  }
-
-  private handleLoadFailure(
-    audioKey: AudioKey,
-    failedExt: StaticAudioExt,
-    failedAudio: HTMLAudioElement
-  ) {
-    const wasActive = this.activeAudio === failedAudio;
+  private markMissing(audioKey: AudioKey, failedAudio: HTMLAudioElement) {
     if (this.cache.get(audioKey) === failedAudio) {
       this.cache.delete(audioKey);
     }
-    if (wasActive) {
+    if (this.activeAudio === failedAudio) {
       this.activeAudio = null;
     }
-
-    let tried = this.triedExts.get(audioKey);
-    if (!tried) {
-      tried = new Set<StaticAudioExt>();
-      this.triedExts.set(audioKey, tried);
-    }
-    tried.add(failedExt);
-
-    const nextExt = this.pickNextExtension(audioKey);
-    if (nextExt && !this.missingKeys.has(audioKey)) {
-      if (wasActive) {
-        this.startPlayback(audioKey, true);
-      }
-      return;
-    }
-
-    // All candidate extensions failed -> remember silently so we never retry
     this.missingKeys.add(audioKey);
   }
 
-  private getOrCreateAudio(
-    audioKey: AudioKey
-  ): { audio: HTMLAudioElement; ext: StaticAudioExt } | null {
+  private getOrCreateAudio(audioKey: AudioKey): HTMLAudioElement | null {
     if (!this.isBrowser() || this.missingKeys.has(audioKey)) return null;
 
     const cached = this.cache.get(audioKey);
-    if (cached) {
-      const cachedExt = (cached.dataset?.audioExt as StaticAudioExt | undefined) ?? this.detectedExt ?? '.wav';
-      return { audio: cached, ext: cachedExt };
-    }
+    if (cached) return cached;
 
-    const ext = this.pickNextExtension(audioKey);
-    if (!ext) {
-      this.missingKeys.add(audioKey);
-      return null;
-    }
-
-    const audio = new Audio(`/audio/${audioKey}${ext}`);
+    const audio = new Audio(getAudioUrl(audioKey));
     audio.preload = 'auto';
-    audio.dataset.audioExt = ext;
 
-    const rememberWorkingExt = () => {
-      if (!this.detectedExt) {
-        this.detectedExt = ext;
-      }
-    };
-
-    audio.addEventListener('canplay', rememberWorkingExt, { once: true });
-    audio.addEventListener('loadeddata', rememberWorkingExt, { once: true });
     audio.addEventListener(
       'error',
       () => {
-        this.handleLoadFailure(audioKey, ext, audio);
+        this.markMissing(audioKey, audio);
       },
       { once: true }
     );
 
     this.cache.set(audioKey, audio);
-    return { audio, ext };
+    return audio;
   }
 
   private startPlayback(audioKey: AudioKey, force: boolean) {
-    const entry = this.getOrCreateAudio(audioKey);
-    if (!entry) return;
-    const { audio, ext } = entry;
+    const audio = this.getOrCreateAudio(audioKey);
+    if (!audio) return;
 
     try {
       audio.currentTime = 0;
@@ -192,26 +115,20 @@ class StaticVoicePlayer {
     try {
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.then === 'function') {
-        playPromise
-          .then(() => {
-            if (!this.detectedExt) {
-              this.detectedExt = ext;
+        playPromise.catch((err: unknown) => {
+          const errName =
+            typeof err === 'object' && err !== null && 'name' in err
+              ? String((err as { name?: string }).name)
+              : '';
+          if (errName === 'NotAllowedError' && !this.unlocked && !force) {
+            if (this.activeAudio === audio) {
+              this.activeAudio = null;
             }
-          })
-          .catch((err: unknown) => {
-            const errName =
-              typeof err === 'object' && err !== null && 'name' in err
-                ? String((err as { name?: string }).name)
-                : '';
-            if (errName === 'NotAllowedError' && !this.unlocked && !force) {
-              if (this.activeAudio === audio) {
-                this.activeAudio = null;
-              }
-              this.pendingKey = audioKey;
-            } else if (errName !== 'AbortError') {
-              this.handleLoadFailure(audioKey, ext, audio);
-            }
-          });
+            this.pendingKey = audioKey;
+          } else if (errName !== 'AbortError') {
+            this.markMissing(audioKey, audio);
+          }
+        });
       }
     } catch {
       if (this.activeAudio === audio) {
@@ -243,7 +160,7 @@ class StaticVoicePlayer {
   }
 
   /**
-   * Play a pre-generated static Arabic voice clip (`/audio/${audioKey}<ext>`).
+   * Play a pre-generated static Arabic MP3 voice clip (`/audio/${audioKey}.mp3`).
    * Pass `force = true` for explicit Replay Speaker button taps.
    */
   play(audioKey: AudioKey | undefined, force = false) {
@@ -255,7 +172,6 @@ class StaticVoicePlayer {
     this.stop();
 
     if (force) {
-      // Explicit user tap unlocks audio & Web AudioContext immediately
       this.unlocked = true;
       soundEngine.unlock();
     }

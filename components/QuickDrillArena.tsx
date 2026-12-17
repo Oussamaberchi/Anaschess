@@ -2,11 +2,12 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
-import { ArrowLeft, Flame, Gem, RotateCcw, Zap } from 'lucide-react';
+import { ArrowLeft, Flame, Gem, RotateCcw, Volume2, Zap } from 'lucide-react';
 import type { PlayerProgress, PlayerSettings, PuzzleLevel } from '@/lib/chess-types';
 import { getDrillPool } from '@/lib/curriculum';
 import { evaluateBlunderGuard, hasMissedFreeCapture } from '@/lib/chess-helpers';
 import { soundEngine } from '@/lib/sound-effects';
+import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessBoard } from './ChessBoard';
 
 interface QuickDrillArenaProps {
@@ -52,10 +53,19 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
     attemptStartRef.current = Date.now();
     sessionStartRef.current = Date.now();
     return () => {
+      voicePlayer.stop();
       const elapsed = (Date.now() - sessionStartRef.current) / 60000;
       onSessionTime(elapsed);
     };
   }, [onSessionTime]);
+
+  useEffect(() => {
+    if (!settings.voiceCoachEnabled) return;
+    const t = window.setTimeout(() => {
+      voicePlayer.play('minigame_capture_all');
+    }, 180);
+    return () => window.clearTimeout(t);
+  }, [settings.voiceCoachEnabled]);
 
   const advanceNextDrill = () => {
     const nextIdx = (drillIdx + 1) % drillPool.length;
@@ -171,8 +181,17 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
         </div>
 
         {/* Prompt */}
-        <div className="rounded-2xl bg-white border border-emerald-200 px-4 py-2.5 flex items-center justify-between gap-3">
-          <p className="text-sm sm:text-base font-extrabold text-slate-900">{currentPuzzle.goalAr}</p>
+        <div className="rounded-2xl bg-white border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+          <button
+            type="button"
+            data-testid="quick-drill-replay-audio-btn"
+            onClick={() => voicePlayer.play('minigame_capture_all', true)}
+            aria-label="اسمع شرح التحدي مرة أخرى"
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 transition-colors"
+          >
+            <Volume2 className="w-5 h-5" />
+          </button>
+          <p className="flex-1 text-sm sm:text-base font-extrabold text-slate-900">{currentPuzzle.goalAr}</p>
           <button
             type="button"
             onClick={() => {

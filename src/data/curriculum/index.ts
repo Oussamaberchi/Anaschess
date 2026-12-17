@@ -26,12 +26,14 @@ export function resolveDrillAudioKey(drill: AcademyDrill, lessonId?: string): Au
   const id = drill.id;
   // Rank 1 fine-grained per-drill mapping
   if (id === 'r1-l1-d1') return 'rook_reach';
-  if (id === 'r1-l1-d2' || id === 'r1-l1-d5') return 'rook_path';
+  if (id === 'r1-l1-d2') return 'rook_blocked_path';
   if (id === 'r1-l1-d3') return 'capture_free';
   if (id === 'r1-l1-d4') return 'safe_attack';
+  if (id === 'r1-l1-d5') return 'rook_path';
   if (id.startsWith('r1-l1-') || lessonId === 'r1-l1') return 'rook_path';
 
-  if (id === 'r1-l2-d1' || id === 'r1-l2-d2' || id === 'r1-l2-d3') return 'bishop_diag';
+  if (id === 'r1-l2-d1' || id === 'r1-l2-d2') return 'bishop_same_color';
+  if (id === 'r1-l2-d3') return 'bishop_diag';
   if (id === 'r1-l2-d4') return 'capture_free';
   if (id === 'r1-l2-d5') return 'capture_best';
   if (id.startsWith('r1-l2-') || lessonId === 'r1-l2') return 'bishop_diag';
@@ -43,11 +45,13 @@ export function resolveDrillAudioKey(drill: AcademyDrill, lessonId?: string): Au
 
   if (id.startsWith('r1-l4-') || lessonId === 'r1-l4') return 'king_safe';
 
-  if (id === 'r1-l5-d1' || id === 'r1-l5-d2') return 'pawn_advance';
+  if (id === 'r1-l5-d1') return 'pawn_advance';
+  if (id === 'r1-l5-d2') return 'pawn_double_step';
   if (id === 'r1-l5-d3' || id === 'r1-l5-d4') return 'pawn_capture';
   if (id === 'r1-l5-d5') return 'pawn_promote';
   if (id.startsWith('r1-l5-') || lessonId === 'r1-l5') return 'pawn_capture';
 
+  if (id === 'r1-l6-d2') return 'knight_jump_over';
   if (id.startsWith('r1-l6-') || lessonId === 'r1-l6') return 'knight_jump';
 
   // Rank 2 captures & piece values
@@ -70,7 +74,18 @@ export function resolveDrillAudioKey(drill: AcademyDrill, lessonId?: string): Au
   if (id.startsWith('r4-l5-') || lessonId === 'r4-l5') return 'avoid_stalemate';
   if (id.startsWith('r4-') || drill.goalType === 'checkmate_in_1') return 'mate_in_1';
 
-  // Rank 5 tactics
+  // Rank 5 tactics (Fork vs Pin/Skewer)
+  if (id === 'r5-l3-d3') return 'pawn_double_step';
+  if (
+    id.startsWith('r5-l4-') ||
+    id.startsWith('r5-l5-') ||
+    id === 'r5-l6-d4' ||
+    id === 'r5-l6-d5' ||
+    lessonId === 'r5-l4' ||
+    lessonId === 'r5-l5'
+  ) {
+    return 'tactic_pin_skewer';
+  }
   if (id.startsWith('r5-')) return 'tactic_fork_pin';
 
   // Sensible fallback by goal / focus piece
