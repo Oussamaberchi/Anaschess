@@ -2,18 +2,30 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
-import { ArrowLeft, Flame, Gem, RotateCcw, Volume2, Zap } from 'lucide-react';
+import {
+  ArrowLeft,
+  Flame,
+  Gem,
+  Lightbulb,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
 import type { PlayerProgress, PlayerSettings, PuzzleLevel } from '@/lib/chess-types';
 import { getDrillPool } from '@/lib/curriculum';
 import { evaluateBlunderGuard, hasMissedFreeCapture } from '@/lib/chess-helpers';
+import { computeSolveBadges } from '@/lib/board-badges';
 import { soundEngine } from '@/lib/sound-effects';
 import { getPraiseAudioKey } from '@/src/data/audioManifest';
 import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessBoard } from './ChessBoard';
+import { CoachSpeechSlot, type CoachBubbleTone } from './CoachSpeechSlot';
 
 interface QuickDrillArenaProps {
   progress: PlayerProgress;
   settings: PlayerSettings;
+  onToggleSound: () => void;
   onDrillSolved: (gemsEarned: number) => void;
   onDrillAttemptTelemetry: (data: {
     puzzle: PuzzleLevel;
@@ -32,6 +44,7 @@ interface QuickDrillArenaProps {
 export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
   progress,
   settings,
+  onToggleSound,
   onDrillSolved,
   onDrillAttemptTelemetry,
   onSessionTime,
@@ -43,6 +56,7 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
   const [fen, setFen] = useState(currentPuzzle.fen);
   const [attempts, setAttempts] = useState(0);
   const [solved, setSolved] = useState(false);
+  const [hintLevel, setHintLevel] = useState<0 | 1 | 2>(0);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [lastMove, setLastMove] = useState<{ from: Square; to: Square } | null>(null);
   const [shakingSquare, setShakingSquare] = useState<Square | null>(null);
@@ -68,7 +82,14 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
     return () => window.clearTimeout(t);
   }, [settings.voiceCoachEnabled]);
 
+  const squareBadges = useMemo(() => {
+    if (!solved) return {};
+    return computeSolveBadges(fen, lastMove?.to ?? null, 'w');
+  }, [solved, fen, lastMove]);
+
   const advanceNextDrill = () => {
+    if (!solved) return;
+    soundEngine.playSelect();
     voicePlayer.stop();
     const nextIdx = (drillIdx + 1) % drillPool.length;
     const nextPuzzle = drillPool[nextIdx];
@@ -76,9 +97,31 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
     setFen(nextPuzzle.fen);
     setAttempts(0);
     setSolved(false);
+    setHintLevel(0);
     setFeedback(null);
     setLastMove(null);
     attemptStartRef.current = Date.now();
+  };
+
+  const handleRestart = () => {
+    soundEngine.playSelect();
+    voicePlayer.stop();
+    setFen(currentPuzzle.fen);
+    setSolved(false);
+    setHintLevel(0);
+    setFeedback(null);
+    setLastMove(null);
+    attemptStartRef.current = Date.now();
+  };
+
+  const handleHint = () => {
+    if (solved) return;
+    soundEngine.playSelect();
+    const next: 1 | 2 = hintLevel === 0 ? 1 : 2;
+    setHintLevel(next);
+    if (settings.voiceCoachEnabled) {
+      voicePlayer.play('hint_prompt', true);
+    }
   };
 
   const handleMoveAttempt = (from: Square, to: Square) => {
@@ -101,12 +144,14 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
 
     const isAccepted =
       currentPuzzle.acceptedMoves.some((m) => m.from === from && m.to === to) ||
-      ((currentPuzzle.goalType === 'mate-in-1' || currentPuzzle.goalType === 'mate-avoid-stalemate') &&
+      ((currentPuzzle.goalType === 'mate-in-1' ||
+        currentPuzzle.goalType === 'mate-avoid-stalemate') &&
         chess.isCheckmate());
 
     if (!isAccepted) {
       const blunder = evaluateBlunderGuard(fen, from, to, 'q');
-      const missed = currentPuzzle.goalType === 'safe-capture' ? hasMissedFreeCapture(fen, from, to) : false;
+      const missed =
+        currentPuzzle.goalType === 'safe-capture' ? hasMissedFreeCapture(fen, from, to) : false;
 
       onDrillAttemptTelemetry({
         puzzle: currentPuzzle,
@@ -117,18 +162,17 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
         missedFreeCapture: missed,
         checkIgnored: false,
         totalAttemptsOnPuzzle: nextAttempts,
-        hintsUsedOnPuzzle: 0,
+        hintsUsedOnPuzzle: hintLevel,
       });
 
       soundEngine.playError();
       setShakingSquare(from);
       window.setTimeout(() => setShakingSquare(null), 320);
-      setFeedback(blunder.isBlunder ? blunder.reasonAr : null);
+      setFeedback(blunder.isBlunder ? blunder.reasonAr : 'حاول نقلة أذكى يا بطل!');
       attemptStartRef.current = Date.now();
       return;
     }
 
-    // Correct!
     if (played.captured) soundEngine.playCapture();
     else soundEngine.playMove();
     soundEngine.playStar();
@@ -136,6 +180,7 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
     setFen(chess.fen());
     setLastMove({ from, to });
     setSolved(true);
+    setHintLevel(0);
     setFeedback('ممتاز! إجابة سريعة وذكية (+3 جواهر)');
     if (settings.voiceCoachEnabled) {
       voicePlayer.play(getPraiseAudioKey(drillIdx));
@@ -150,102 +195,169 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
       missedFreeCapture: false,
       checkIgnored: false,
       totalAttemptsOnPuzzle: nextAttempts,
-      hintsUsedOnPuzzle: 0,
+      hintsUsedOnPuzzle: hintLevel,
     });
 
     onDrillSolved(3);
   };
 
+  const coachDisplay: { title: string | null; text: string; tone: CoachBubbleTone } = solved
+    ? {
+        title: 'أحسنت يا أنس!',
+        text: feedback ?? 'إجابة سريعة وذكية (+3 جواهر)',
+        tone: 'success',
+      }
+    : feedback
+    ? {
+        title: null,
+        text: feedback,
+        tone: 'warning',
+      }
+    : hintLevel > 0
+    ? {
+        title: 'تلميح المدرب',
+        text: currentPuzzle.hintAr,
+        tone: 'hint',
+      }
+    : {
+        title: null,
+        text: currentPuzzle.goalAr,
+        tone: 'neutral',
+      };
+
+  const progressPercent = Math.round((((drillIdx % drillPool.length) + (solved ? 1 : 0)) / drillPool.length) * 100);
+
   return (
-    <div className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-3 px-3 sm:px-6 bg-gradient-to-b from-amber-50 to-emerald-50">
-      <div className="max-w-4xl mx-auto space-y-3">
-        {/* Drill Header */}
-        <div className="rounded-2xl bg-white border-2 border-amber-300 px-4 py-3 flex items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-              <Zap className="w-6 h-6 fill-amber-500" />
-            </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-extrabold text-slate-900">تحدي سريع 8×8</h1>
-              <p className="text-xs font-bold text-slate-600">
-                {currentPuzzle.goalType === 'safe-capture' ? 'صيد قطعة مجانية بأمان' : 'ضربة قاضية / تكتيك سريع'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 text-sm font-extrabold tabular-nums">
-            <div className="flex items-center gap-1 text-orange-600" title="سلسلة الإنجاز">
-              <Flame className="w-5 h-5 fill-orange-500" />
-              <span>{progress.drillStreak}</span>
-            </div>
-            <div className="flex items-center gap-1 text-sky-600" title="مجموع التحديات المحلولة">
-              <Gem className="w-4 h-4 fill-sky-400" />
-              <span>{progress.totalDrillsSolved}</span>
-            </div>
-          </div>
+    <div
+      data-testid="quick-drill-screen"
+      className="h-[calc(100dvh-4rem)] overflow-hidden flex flex-col justify-between bg-[#262421] text-white"
+    >
+      {/* 1. TOP BAR (Strict Fixed h-12) */}
+      <header className="h-12 shrink-0 w-full max-w-[480px] mx-auto px-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Zap className="w-5 h-5 text-amber-400 fill-amber-400 shrink-0" />
+          <span className="text-sm sm:text-base font-extrabold text-white">تحدي سريع</span>
         </div>
 
-        {/* Prompt */}
-        <div className="rounded-2xl bg-white border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-          <button
-            type="button"
-            data-testid="quick-drill-replay-audio-btn"
-            onClick={() => voicePlayer.play('minigame_capture_all', true)}
-            aria-label="اسمع شرح التحدي مرة أخرى"
-            className="min-h-[44px] min-w-[44px] rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 transition-colors"
-          >
+        <div className="flex items-center gap-3 text-xs sm:text-sm font-extrabold tabular-nums">
+          <span className="flex items-center gap-1 text-orange-400" title="سلسلة الإنجاز">
+            <Flame className="w-4 h-4 fill-orange-400" />
+            <span>{progress.drillStreak}</span>
+          </span>
+          <span className="flex items-center gap-1 text-sky-400" title="مجموع التحديات المحلولة">
+            <Gem className="w-4 h-4 fill-sky-400" />
+            <span>{progress.totalDrillsSolved}</span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggleSound}
+          aria-label={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
+          className="w-10 h-10 rounded-xl hover:bg-white/10 text-[#C3C1BE] hover:text-white flex items-center justify-center shrink-0 transition-colors"
+        >
+          {settings.soundEnabled ? (
             <Volume2 className="w-5 h-5" />
-          </button>
-          <p className="flex-1 text-sm sm:text-base font-extrabold text-slate-900">{currentPuzzle.goalAr}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setFen(currentPuzzle.fen);
-              setFeedback(null);
-            }}
-            aria-label="إعادة اللغز"
-            className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-        </div>
+          ) : (
+            <VolumeX className="w-5 h-5" />
+          )}
+        </button>
+      </header>
 
-        {feedback && (
-          <div
-            role="status"
-            className={`rounded-xl px-4 py-2 text-sm font-extrabold border flex items-center justify-between gap-3 ${
-              solved
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                : 'bg-rose-50 border-rose-200 text-rose-800'
-            }`}
-          >
-            <span>{feedback}</span>
-            {solved && (
-              <button
-                type="button"
-                onClick={advanceNextDrill}
-                className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center gap-1.5 shrink-0"
-              >
-                <span>التحدي التالي</span>
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        )}
+      {/* 2. COACH SPEECH SLOT (Strict Fixed h-[84px] shrink-0) */}
+      <CoachSpeechSlot
+        title={coachDisplay.title}
+        text={coachDisplay.text}
+        tone={coachDisplay.tone}
+        speakButtonTestId="quick-drill-replay-audio-btn"
+        onReplayVoice={() =>
+          voicePlayer.play(solved ? getPraiseAudioKey(drillIdx) : 'minigame_capture_all', true)
+        }
+      />
 
+      {/* 3. CHESSBOARD ZONE */}
+      <div className="relative w-full max-w-[min(460px,calc(100dvh-332px))] mx-auto aspect-square shrink-0">
         <ChessBoard
           fen={fen}
           playerColor="w"
+          className="relative select-none w-full h-full aspect-square"
           interactive={!solved}
           showCoordinates={settings.showCoordinates}
           visionHelperEnabled={settings.visionHelperEnabled}
-          showLegalDots={false}
+          showLegalDots={!solved && hintLevel >= 1}
           shakingSquare={shakingSquare}
           lastMove={lastMove}
+          hintFromSquare={!solved && hintLevel >= 1 ? currentPuzzle.acceptedMoves[0]?.from ?? null : null}
+          hintToSquare={!solved && hintLevel >= 2 ? currentPuzzle.acceptedMoves[0]?.to ?? null : null}
+          squareBadges={squareBadges}
           onPieceSelect={() => soundEngine.playSelect()}
           onMoveAttempt={handleMoveAttempt}
         />
       </div>
+
+      {/* 4. BOTTOM ACTION DOCK (Strict Fixed h-[124px] shrink-0) */}
+      <footer className="h-[124px] shrink-0 w-full max-w-[480px] mx-auto px-3 pt-2 pb-3 flex flex-col justify-between bg-[#262421]">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-extrabold tabular-nums">
+            <span className="text-white">
+              {currentPuzzle.goalType === 'safe-capture' ? 'صيد قطعة مجانية' : 'تكتيك سريع'}
+            </span>
+            <span dir="ltr" className="text-[#C3C1BE]">
+              {`${(drillIdx % drillPool.length) + 1} / ${drillPool.length}`}
+            </span>
+          </div>
+          <div className="h-2.5 w-full rounded-full bg-[#3C3A37] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#81B64C] transition-all duration-300"
+              style={{ width: `${Math.max(8, progressPercent)}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRestart}
+            aria-label="إعادة"
+            className="w-[66px] h-[54px] rounded-xl text-[#BABABA] hover:text-white hover:bg-white/10 active:scale-95 flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all"
+          >
+            <RotateCcw className="w-5 h-5" />
+            <span className="text-[11px] font-bold leading-none">إعادة</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={solved}
+            onClick={handleHint}
+            aria-label="تلميح"
+            className={`w-[66px] h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all ${
+              solved
+                ? 'text-[#5C5A57] cursor-not-allowed'
+                : hintLevel > 0
+                ? 'text-amber-300 bg-amber-400/15'
+                : 'text-[#BABABA] hover:text-white hover:bg-white/10 active:scale-95'
+            }`}
+          >
+            <Lightbulb className="w-5 h-5" />
+            <span className="text-[11px] font-bold leading-none">تلميح</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="quick-drill-next-btn"
+            disabled={!solved}
+            onClick={advanceNextDrill}
+            className={`flex-1 h-[54px] rounded-xl font-extrabold text-base sm:text-lg border-b-4 flex items-center justify-center gap-2 transition-all ${
+              solved
+                ? 'bg-[#81B64C] hover:bg-[#91C75C] active:translate-y-0.5 text-white border-[#5D8735] shadow-[0_4px_14px_rgba(129,182,76,0.35)]'
+                : 'bg-[#3D3B38] text-[#7D7B78] border-[#2F2D2B] cursor-not-allowed'
+            }`}
+          >
+            <span>التالي</span>
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        </div>
+      </footer>
     </div>
   );
 };

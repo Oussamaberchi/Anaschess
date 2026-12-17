@@ -4,7 +4,7 @@ export type WorldId = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type AppTab = 'learn' | 'map' | 'match' | 'drill' | 'parent';
 
-export type BotLevel = 'cat' | 'fox' | 'owl';
+export type BotLevel = 'cat' | 'robot' | 'knight' | 'champion' | 'fox' | 'owl';
 
 export type MatchMode = 'pawns' | 'rooks' | 'minors' | 'full';
 

@@ -168,9 +168,9 @@ export const LearnBoard: React.FC<LearnBoardProps> = ({
       dir="ltr"
       data-testid="learn-board"
       data-grid-size={size}
-      className="relative select-none rounded-2xl p-1.5 sm:p-2.5 bg-[#3B281A] shadow-[0_12px_30px_rgba(20,40,20,0.26)] border-4 border-[#5A3F2B] w-full max-w-[min(92vw,50dvh)] sm:max-w-[min(84vw,56dvh)] lg:max-w-[min(50vw,60dvh)] aspect-square mx-auto"
+      className="relative select-none w-full max-w-[min(480px,calc(100dvh-268px))] aspect-square mx-auto shrink-0"
     >
-      <div className="relative w-full h-full rounded-xl overflow-hidden border-2 border-[#2A1C14] touch-none">
+      <div className="relative w-full h-full sm:rounded-[3px] overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.4)] touch-none">
         {/* Static NxN Grid */}
         <div
           className="grid w-full h-full"
@@ -193,19 +193,19 @@ export const LearnBoard: React.FC<LearnBoardProps> = ({
               const isLegal = legalKeySet.has(key);
               const isDanger = dangerSquares.has(key);
 
-              // Classic Tournament Chess Palette (#EEEED2 / #769656 / #F6F669)
-              let bgClass = isLight ? 'bg-[#EEEED2]' : 'bg-[#769656]';
+              // Classic Chess.com Ice-White (#DEE3E6) & Slate-Blue (#8CA2AD) Palette
+              let bgClass = isLight ? 'bg-[#DEE3E6]' : 'bg-[#8CA2AD]';
               if (isLastFrom) {
-                bgClass = isLight ? 'bg-[#F6F669]/80' : 'bg-[#BACA44]';
+                bgClass = isLight ? 'bg-[#C9DD87]' : 'bg-[#89B06A]';
               }
               if (isPlayerHere && selected) {
-                bgClass = 'bg-[#F6F669]';
+                bgClass = isLight ? 'bg-[#D7E479]' : 'bg-[#A1BC58]';
               }
               if (isDanger) {
-                bgClass = isLight ? 'bg-[#F5C6CB]' : 'bg-[#C95E68]';
+                bgClass = isLight ? 'bg-rose-200/95' : 'bg-rose-500/80';
               }
 
-              const coordColor = isLight ? 'text-[#5A7542]' : 'text-[#EEEED2]';
+              const coordColor = isLight ? 'text-[#738A96]' : 'text-[#EEF3F6]';
               const rankLabel = String(size - row);
               const fileLabel = FILES_8[col] ?? '';
               const isGuideSquare = firstGuideTarget ? samePos(pos, firstGuideTarget) : false;
@@ -278,7 +278,7 @@ export const LearnBoard: React.FC<LearnBoardProps> = ({
 
                   {/* Enemy Piece */}
                   {enemy && (
-                    <div className="relative z-10 w-[80%] h-[80%] pointer-events-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.3)]">
+                    <div className="relative z-10 w-[88%] h-[88%] pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.22)]">
                       <ChessPieceSvg type={enemy.type} color="b" />
                     </div>
                   )}
@@ -332,9 +332,9 @@ export const LearnBoard: React.FC<LearnBoardProps> = ({
           className="absolute top-0 left-0 pointer-events-none z-20 flex items-center justify-center"
         >
           <div
-            className={`w-[84%] h-[84%] transition-transform duration-150 drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)] ${
+            className={`w-[88%] h-[88%] transition-transform duration-150 drop-shadow-[0_2px_3px_rgba(0,0,0,0.25)] ${
               shaking ? 'animate-piece-shake' : ''
-            } ${selected ? 'scale-110 -translate-y-0.5' : 'scale-100'}`}
+            } ${selected ? 'scale-107 -translate-y-0.5' : 'scale-100'}`}
           >
             <ChessPieceSvg type={displayedPieceType} color="w" />
           </div>

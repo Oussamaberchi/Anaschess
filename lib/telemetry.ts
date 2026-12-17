@@ -434,9 +434,12 @@ const MATCH_MODE_LABELS: Record<MatchMode, string> = {
 };
 
 const BOT_LABELS: Record<BotLevel, string> = {
-  cat: 'القط (400 Elo)',
-  fox: 'الثعلب (700 Elo)',
-  owl: 'البومة (1000 Elo)',
+  cat: 'القط المشاكس (~250 Elo)',
+  robot: 'الروبوت اللطيف (~500 Elo)',
+  knight: 'الفارس الشجاع (~800 Elo)',
+  champion: 'البطل الحكيم (~1100 Elo)',
+  fox: 'الفارس الشجاع (~800 Elo)',
+  owl: 'البطل الحكيم (~1100 Elo)',
 };
 
 export function generateMarkdownReport(

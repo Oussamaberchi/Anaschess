@@ -2,19 +2,33 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
-import { ArrowRight, Eye, EyeOff, Lightbulb, RotateCcw, ShieldAlert } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Lightbulb,
+  RotateCcw,
+  Star,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import type { PlayerSettings, PuzzleLevel } from '@/lib/chess-types';
 import { WORLDS } from '@/lib/curriculum';
 import { evaluateBlunderGuard, hasMissedFreeCapture } from '@/lib/chess-helpers';
+import { computeSolveBadges } from '@/lib/board-badges';
 import { soundEngine } from '@/lib/sound-effects';
+import { getPraiseAudioKey } from '@/src/data/audioManifest';
+import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessBoard } from './ChessBoard';
-import { CelebrationModal } from './CelebrationModal';
 import { PromotionModal } from './PromotionModal';
+import { CoachSpeechSlot, type CoachBubbleTone } from './CoachSpeechSlot';
 
 interface PuzzleArenaProps {
   puzzle: PuzzleLevel;
   settings: PlayerSettings;
   hasNextLevel: boolean;
+  onToggleSound: () => void;
   onToggleVisionHelper: () => void;
   onPuzzleAttemptTelemetry: (data: {
     puzzle: PuzzleLevel;
@@ -27,7 +41,12 @@ interface PuzzleArenaProps {
     totalAttemptsOnPuzzle: number;
     hintsUsedOnPuzzle: number;
   }) => void;
-  onPuzzleSolved: (puzzle: PuzzleLevel, starsEarned: number, gemsEarned: number, attempts: number) => void;
+  onPuzzleSolved: (
+    puzzle: PuzzleLevel,
+    starsEarned: number,
+    gemsEarned: number,
+    attempts: number
+  ) => void;
   onSessionTime: (minutes: number) => void;
   onNextLevel: () => void;
   onBackToMap: () => void;
@@ -37,6 +56,7 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
   puzzle,
   settings,
   hasNextLevel,
+  onToggleSound,
   onToggleVisionHelper,
   onPuzzleAttemptTelemetry,
   onPuzzleSolved,
@@ -56,7 +76,9 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
   const [shakingSquare, setShakingSquare] = useState<Square | null>(null);
   const [isWaitingBot, setIsWaitingBot] = useState(false);
   const [solvedStars, setSolvedStars] = useState<number | null>(null);
-  const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: Square; to: Square } | null>(
+    null
+  );
 
   const attemptStartRef = useRef<number>(0);
   const sessionStartRef = useRef<number>(0);
@@ -64,18 +86,17 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
 
   const worldMeta = useMemo(() => WORLDS.find((w) => w.id === puzzle.world)!, [puzzle.world]);
 
-  // Record session playtime and initialize timers
   useEffect(() => {
     attemptStartRef.current = Date.now();
     sessionStartRef.current = Date.now();
     idleSecondsRef.current = 0;
     return () => {
+      voicePlayer.stop();
       const elapsedMin = (Date.now() - sessionStartRef.current) / 60000;
       onSessionTime(elapsedMin);
     };
   }, [puzzle.id, onSessionTime]);
 
-  // Smart Hint Idle Timer: after 12s idle -> Hint 1 (pulse piece), after 24s -> Hint 2 (pulse target)
   useEffect(() => {
     if (solvedStars !== null) return;
     const timer = window.setInterval(() => {
@@ -100,6 +121,13 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
 
   const hintFromSquare = hintLevel >= 1 ? currentAcceptedMoves[0]?.from ?? null : null;
   const hintToSquare = hintLevel >= 2 ? currentAcceptedMoves[0]?.to ?? null : null;
+
+  const isSolved = solvedStars !== null;
+
+  const squareBadges = useMemo(() => {
+    if (!isSolved) return {};
+    return computeSolveBadges(fen, lastMove?.to ?? null, 'w');
+  }, [isSolved, fen, lastMove]);
 
   const handlePieceSelect = () => {
     soundEngine.playSelect();
@@ -133,10 +161,10 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
     const decisionTimeMs = Date.now() - attemptStartRef.current;
     idleSecondsRef.current = 0;
 
-    // Check if promotion picker is needed
     if (
       movingPiece.type === 'p' &&
-      ((movingPiece.color === 'w' && to[1] === '8') || (movingPiece.color === 'b' && to[1] === '1')) &&
+      ((movingPiece.color === 'w' && to[1] === '8') ||
+        (movingPiece.color === 'b' && to[1] === '1')) &&
       !promotion
     ) {
       setPendingPromotion({ from, to });
@@ -154,7 +182,6 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
     const nextAttempts = attempts + 1;
     setAttempts(nextAttempts);
 
-    // Check if this move matches acceptedMoves OR achieves immediate checkmate on mate puzzles
     const matchesAccepted = currentAcceptedMoves.some(
       (m) => m.from === from && m.to === to && (!m.promotion || m.promotion === promotion)
     );
@@ -188,11 +215,9 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
       soundEngine.playError();
       attemptStartRef.current = Date.now();
 
-      // Subtle horizontal shake on the moved piece instead of loud error text
       setShakingSquare(from);
       window.setTimeout(() => setShakingSquare(null), 320);
 
-      // Smart Hint System: pulse source piece after 2 wrong attempts, target after 3+
       if (nextWrong === 2 && hintLevel < 1) {
         setHintLevel(1);
         setHintsUsed((h) => Math.max(h, 1));
@@ -202,10 +227,11 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
       }
 
       if (chess.isStalemate()) {
-        setFeedbackTone('info');
+        setFeedbackTone('error');
         setFeedbackMsg('هذه النقلة تعطي تعادلاً — اختر نقلة تعطي كش ملك.');
       } else {
-        setFeedbackMsg(null);
+        setFeedbackTone('error');
+        setFeedbackMsg('جرّب نقلة أقوى يا بطل!');
       }
       return;
     }
@@ -236,7 +262,6 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
       hintsUsedOnPuzzle: hintsUsed,
     });
 
-    // Check if there is a next step in a multi-move Ladder Mate
     const currentStep = puzzle.steps?.[stepIndex];
     if (currentStep?.botReply && !chess.isCheckmate()) {
       setIsWaitingBot(true);
@@ -259,15 +284,19 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
       return;
     }
 
-    // Puzzle Complete! Calculate 1-3 stars based on wrong attempts & hints
+    // Puzzle Complete!
     const stars = wrongAttempts === 0 && hintsUsed === 0 ? 3 : wrongAttempts <= 1 ? 2 : 1;
     const gemsEarned = stars === 3 ? 10 : stars === 2 ? 7 : 5;
     soundEngine.playVictory();
     setSolvedStars(stars);
+    if (settings.voiceCoachEnabled) {
+      voicePlayer.play(getPraiseAudioKey(puzzle.order));
+    }
     onPuzzleSolved(puzzle, stars, gemsEarned, nextAttempts);
   };
 
   const handleManualHint = () => {
+    if (isSolved) return;
     soundEngine.playSelect();
     if (hintLevel === 0) {
       setHintLevel(1);
@@ -280,9 +309,14 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
       setFeedbackTone('info');
       setFeedbackMsg(puzzle.hintAr);
     }
+    if (settings.voiceCoachEnabled) {
+      voicePlayer.play('hint_prompt', true);
+    }
   };
 
   const handleReplay = () => {
+    soundEngine.playSelect();
+    voicePlayer.stop();
     setFen(puzzle.fen);
     setStepIndex(0);
     setAttempts(0);
@@ -297,116 +331,210 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
     idleSecondsRef.current = 0;
   };
 
+  const handleNextClick = () => {
+    if (!isSolved) return;
+    soundEngine.playSelect();
+    voicePlayer.stop();
+    if (hasNextLevel) {
+      onNextLevel();
+    } else {
+      onBackToMap();
+    }
+  };
+
+  const coachDisplay: { title: string | null; text: string; tone: CoachBubbleTone } = isSolved
+    ? {
+        title: 'تم حل اللغز بنجاح!',
+        text: 'ممتاز يا أنس! اضغط «التالي» للمرحلة القادمة.',
+        tone: 'success',
+      }
+    : feedbackMsg
+    ? {
+        title: null,
+        text: feedbackMsg,
+        tone: feedbackTone === 'error' ? 'warning' : 'hint',
+      }
+    : hintLevel === 2
+    ? {
+        title: 'تلميح المدرب',
+        text: puzzle.hintAr,
+        tone: 'hint',
+      }
+    : {
+        title: null,
+        text: puzzle.goalAr,
+        tone: 'neutral',
+      };
+
+  const progressPercent = isSolved ? 100 : Math.round((puzzle.order / 6) * 100);
+
   return (
-    <div className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-2 sm:pt-3 px-3 sm:px-6 bg-gradient-to-b from-emerald-50 to-amber-50/40">
-      <div className="max-w-4xl mx-auto flex flex-col gap-2.5 sm:gap-3">
-        {/* Compact Top Action Bar */}
-        <div className="flex items-center justify-between gap-2">
+    <div
+      data-testid="puzzle-arena-screen"
+      className="h-[100dvh] overflow-hidden flex flex-col justify-between bg-[#262421] text-white"
+    >
+      {/* 1. TOP BAR (Strict Fixed h-12) */}
+      <header className="h-12 shrink-0 w-full max-w-[480px] mx-auto px-2.5 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            voicePlayer.stop();
+            onBackToMap();
+          }}
+          aria-label="العودة للمسار"
+          className="w-10 h-10 rounded-xl hover:bg-white/10 active:scale-95 text-[#C3C1BE] hover:text-white flex items-center justify-center shrink-0 transition-colors"
+        >
+          <ArrowRight className="w-5 h-5" />
+        </button>
+
+        <div className="flex-1 min-w-0 flex items-center justify-center gap-2">
+          <span className="text-sm sm:text-base font-extrabold text-white truncate">
+            {puzzle.titleAr}
+          </span>
+          <span dir="ltr" className="text-xs font-extrabold text-[#C3C1BE] tabular-nums shrink-0">
+            {puzzle.order}/6
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={onBackToMap}
-            className="min-h-[44px] px-3 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-900 font-bold text-sm flex items-center gap-1.5 shadow-xs whitespace-nowrap"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>المسار</span>
-          </button>
-
-          <div className="hidden sm:block text-center min-w-0">
-            <div className="text-xs font-bold text-emerald-700 truncate">
-              العالم {puzzle.world}: {worldMeta.titleAr} · المرحلة {puzzle.order}
-            </div>
-            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
-              {puzzle.titleAr}
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleVisionHelper}
-              aria-label="تبديل مساعد الرؤية"
-              className={`min-h-[44px] px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1 whitespace-nowrap transition-colors ${
-                settings.visionHelperEnabled
-                  ? 'bg-sky-50 border-sky-300 text-sky-900'
-                  : 'bg-white border-slate-200 text-slate-600'
-              }`}
-            >
-              {settings.visionHelperEnabled ? <Eye className="w-4 h-4 text-sky-600" /> : <EyeOff className="w-4 h-4" />}
-              <span className="hidden sm:inline">مساعد الرؤية</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleManualHint}
-              aria-label="تلميح"
-              className="min-h-[44px] px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 font-bold text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap"
-            >
-              <Lightbulb className="w-4 h-4 text-amber-600" />
-              <span>تلميح</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleReplay}
-              aria-label="إعادة ضبط اللغز"
-              className="min-h-[44px] min-w-[44px] rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Kid-Friendly Goal Instruction */}
-        <div className="rounded-2xl bg-white border-2 border-emerald-200 px-3.5 py-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3">
-          <div>
-            <div className="sm:hidden text-[11px] font-bold text-emerald-700 mb-0.5">
-              العالم {puzzle.world}: {worldMeta.titleAr} · {puzzle.order}. {puzzle.titleAr}
-            </div>
-            <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
-              {puzzle.goalAr}
-            </p>
-          </div>
-          {settings.visionHelperEnabled && (
-            <span className="hidden md:inline-flex items-center gap-1 text-xs font-bold text-rose-700 whitespace-nowrap shrink-0">
-              <ShieldAlert className="w-4 h-4" />
-              <span>الدرع الأحمر = مربع مهدد</span>
-            </span>
-          )}
-        </div>
-
-        {/* Feedback / Hint Banner */}
-        {(feedbackMsg || hintLevel === 2) && (
-          <div
-            role="status"
-            className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold border ${
-              feedbackTone === 'error'
-                ? 'bg-rose-50 border-rose-200 text-rose-800'
-                : 'bg-amber-50 border-amber-200 text-amber-900'
+            onClick={onToggleVisionHelper}
+            aria-label="تبديل مساعد الرؤية"
+            className={`w-10 h-10 rounded-xl hover:bg-white/10 flex items-center justify-center transition-colors ${
+              settings.visionHelperEnabled ? 'text-sky-400' : 'text-[#7D7B78]'
             }`}
           >
-            {feedbackMsg ?? puzzle.hintAr}
-          </div>
-        )}
-
-        {/* 8x8 Interactive ChessBoard */}
-        <div className="py-1">
-          <ChessBoard
-            fen={fen}
-            playerColor="w"
-            interactive={!isWaitingBot && solvedStars === null}
-            showCoordinates={settings.showCoordinates}
-            visionHelperEnabled={settings.visionHelperEnabled}
-            showLegalDots={puzzle.order === 1 || hintLevel >= 1}
-            shakingSquare={shakingSquare}
-            lastMove={lastMove}
-            hintFromSquare={hintFromSquare}
-            hintToSquare={hintToSquare}
-            onPieceSelect={handlePieceSelect}
-            onMoveAttempt={(from, to) => executeMove(from, to)}
-            onIllegalCheckClick={handleIllegalCheckClick}
-          />
+            {settings.visionHelperEnabled ? (
+              <Eye className="w-5 h-5" />
+            ) : (
+              <EyeOff className="w-5 h-5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
+            className="w-10 h-10 rounded-xl hover:bg-white/10 text-[#C3C1BE] hover:text-white flex items-center justify-center transition-colors"
+          >
+            {settings.soundEnabled ? (
+              <Volume2 className="w-5 h-5" />
+            ) : (
+              <VolumeX className="w-5 h-5" />
+            )}
+          </button>
         </div>
+      </header>
+
+      {/* 2. COACH SPEECH SLOT (Strict Fixed h-[84px] shrink-0) */}
+      <CoachSpeechSlot
+        title={coachDisplay.title}
+        text={coachDisplay.text}
+        tone={coachDisplay.tone}
+        speakButtonTestId="puzzle-speak-btn"
+        onReplayVoice={() =>
+          voicePlayer.play(isSolved ? getPraiseAudioKey(puzzle.order) : 'hint_prompt', true)
+        }
+      />
+
+      {/* 3. CHESSBOARD ZONE */}
+      <div className="relative w-full max-w-[min(480px,calc(100dvh-268px))] mx-auto aspect-square shrink-0">
+        <ChessBoard
+          fen={fen}
+          playerColor="w"
+          className="relative select-none w-full h-full aspect-square"
+          interactive={!isWaitingBot && !isSolved}
+          showCoordinates={settings.showCoordinates}
+          visionHelperEnabled={settings.visionHelperEnabled}
+          showLegalDots={!isSolved && (puzzle.order === 1 || hintLevel >= 1)}
+          shakingSquare={shakingSquare}
+          lastMove={lastMove}
+          hintFromSquare={!isSolved ? hintFromSquare : null}
+          hintToSquare={!isSolved ? hintToSquare : null}
+          squareBadges={squareBadges}
+          onPieceSelect={handlePieceSelect}
+          onMoveAttempt={(from, to) => executeMove(from, to)}
+          onIllegalCheckClick={handleIllegalCheckClick}
+        />
       </div>
+
+      {/* 4. BOTTOM ACTION DOCK (Strict Fixed h-[124px] shrink-0) */}
+      <footer className="h-[124px] shrink-0 w-full max-w-[480px] mx-auto px-3 pt-2 pb-3 flex flex-col justify-between bg-[#262421]">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-extrabold tabular-nums">
+            <span className="text-white truncate">
+              العالم {puzzle.world}: {worldMeta.titleAr}
+            </span>
+            {solvedStars !== null ? (
+              <div className="flex items-center gap-0.5 shrink-0" aria-label={`${solvedStars} نجوم`}>
+                {[1, 2, 3].map((i) => (
+                  <Star
+                    key={i}
+                    className={`w-4 h-4 ${
+                      i <= solvedStars ? 'text-amber-400 fill-amber-400' : 'text-[#4B4845]'
+                    }`}
+                  />
+                ))}
+              </div>
+            ) : (
+              <span dir="ltr" className="text-[#C3C1BE]">
+                {puzzle.order} / 6
+              </span>
+            )}
+          </div>
+
+          <div className="h-2.5 w-full rounded-full bg-[#3C3A37] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#81B64C] transition-all duration-300"
+              style={{ width: `${Math.max(12, progressPercent)}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleReplay}
+            aria-label="إعادة"
+            className="w-[66px] h-[54px] rounded-xl text-[#BABABA] hover:text-white hover:bg-white/10 active:scale-95 flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all"
+          >
+            <RotateCcw className="w-5 h-5" />
+            <span className="text-[11px] font-bold leading-none">إعادة</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSolved}
+            onClick={handleManualHint}
+            aria-label="تلميح"
+            className={`w-[66px] h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all ${
+              isSolved
+                ? 'text-[#5C5A57] cursor-not-allowed'
+                : hintLevel > 0
+                ? 'text-amber-300 bg-amber-400/15'
+                : 'text-[#BABABA] hover:text-white hover:bg-white/10 active:scale-95'
+            }`}
+          >
+            <Lightbulb className="w-5 h-5" />
+            <span className="text-[11px] font-bold leading-none">تلميح</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="puzzle-next-btn"
+            disabled={!isSolved}
+            onClick={handleNextClick}
+            className={`flex-1 h-[54px] rounded-xl font-extrabold text-base sm:text-lg border-b-4 flex items-center justify-center gap-2 transition-all ${
+              isSolved
+                ? 'bg-[#81B64C] hover:bg-[#91C75C] active:translate-y-0.5 text-white border-[#5D8735] shadow-[0_4px_14px_rgba(129,182,76,0.35)]'
+                : 'bg-[#3D3B38] text-[#7D7B78] border-[#2F2D2B] cursor-not-allowed'
+            }`}
+          >
+            <span>{hasNextLevel ? 'التالي' : 'المسار'}</span>
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        </div>
+      </footer>
 
       {pendingPromotion && (
         <PromotionModal
@@ -417,18 +545,6 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
             executeMove(p.from, p.to, piece);
           }}
           onCancel={() => setPendingPromotion(null)}
-        />
-      )}
-
-      {solvedStars !== null && (
-        <CelebrationModal
-          titleAr={puzzle.titleAr}
-          starsEarned={solvedStars}
-          gemsEarned={solvedStars === 3 ? 10 : solvedStars === 2 ? 7 : 5}
-          hasNextLevel={hasNextLevel}
-          onNextLevel={onNextLevel}
-          onReplay={handleReplay}
-          onBackToMap={onBackToMap}
         />
       )}
     </div>

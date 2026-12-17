@@ -11,7 +11,7 @@ interface PromotionModalProps {
 }
 
 const PROMOTION_OPTIONS: Array<{ type: 'q' | 'r' | 'b' | 'n'; labelAr: string }> = [
-  { type: 'q', labelAr: 'الوزيرة' },
+  { type: 'q', labelAr: 'الوزير' },
   { type: 'r', labelAr: 'القلعة' },
   { type: 'b', labelAr: 'الفيل' },
   { type: 'n', labelAr: 'الحصان' },

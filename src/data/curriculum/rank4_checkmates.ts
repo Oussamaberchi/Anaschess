@@ -7,12 +7,12 @@ import type { AcademyLesson } from './types';
  * Avoid Stalemate, and Checkmate Mastery (hints OFF).
  */
 export const RANK4_LESSONS: AcademyLesson[] = [
-  // ==================== LESSON 1: قبلة الموت (QUEEN + HELPER MATE) ====================
+  // ==================== LESSON 1: حِصَارُ الوَزِير (QUEEN + HELPER MATE) ====================
   {
     id: 'r4-l1',
     rankId: 4,
     order: 1,
-    titleAr: 'قبلة الموت',
+    titleAr: 'حِصَارُ الوَزِير',
     subtitleAr: 'الوزير المحمي يوجّه الكش مات أمام الملك مباشرة',
     focusPiece: 'q',
     drills: [
@@ -67,7 +67,7 @@ export const RANK4_LESSONS: AcademyLesson[] = [
       {
         id: 'r4-l1-d5',
         titleAr: 'الوزير بحماية القلعة',
-        instructionAr: 'القلعة تحمي d7 — وجّه قبلة الموت بالوزير!',
+        instructionAr: 'القلعة تحمي d7 — نفّذ حِصَارُ الوَزِير لكش مات!',
         hintAr: 'حرّك الوزير إلى d7 أمام الملك الأسود.',
         fen: '3k4/Q7/8/8/3R4/8/8/6K1 w - - 0 1',
         goalType: 'checkmate_in_1',

@@ -54,6 +54,7 @@ export const ChessAdventureApp: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>('learn');
   const [activeAcademyLesson, setActiveAcademyLesson] = useState<AcademyLesson | null>(null);
   const [activePuzzle, setActivePuzzle] = useState<PuzzleLevel | null>(null);
+  const [isMatchPlaying, setIsMatchPlaying] = useState(false);
   const [showPlayground, setShowPlayground] = useState(false);
   const [todayDateStr, setTodayDateStr] = useState('');
 
@@ -311,17 +312,33 @@ export const ChessAdventureApp: React.FC = () => {
 
   const maxTotalStars = ALL_ACADEMY_LESSONS.length * 3 + CURRICULUM_PUZZLES.length * 3;
 
+  const isImmersiveGameplay =
+    (activeTab === 'learn' && Boolean(activeAcademyLesson)) ||
+    (activeTab === 'map' && Boolean(activePuzzle)) ||
+    (activeTab === 'match' && isMatchPlaying);
+  const hideTopHud = isImmersiveGameplay || activeTab === 'drill';
+
   return (
     <div className="min-h-[100dvh] w-full flex flex-col overflow-x-clip">
-      <TopHud
-        totalStars={totalStars}
-        maxStars={maxTotalStars}
-        gems={progress.gems}
-        soundEnabled={settings.soundEnabled}
-        onToggleSound={handleToggleSound}
-      />
+      {!hideTopHud && (
+        <TopHud
+          totalStars={totalStars}
+          maxStars={maxTotalStars}
+          gems={progress.gems}
+          soundEnabled={settings.soundEnabled}
+          onToggleSound={handleToggleSound}
+        />
+      )}
 
-      <main className="flex-1 w-full overflow-y-auto [-webkit-overflow-scrolling:touch]">
+      <main
+        className={`flex-1 w-full ${
+          isImmersiveGameplay
+            ? 'h-[100dvh] overflow-hidden'
+            : activeTab === 'drill'
+            ? 'h-[calc(100dvh-4rem)] overflow-hidden'
+            : 'overflow-y-auto [-webkit-overflow-scrolling:touch]'
+        }`}
+      >
         {activeTab === 'learn' && activeAcademyLesson && (
           <AcademyLessonScreen
             key={activeAcademyLesson.id}
@@ -330,6 +347,8 @@ export const ChessAdventureApp: React.FC = () => {
             showCoordinates={settings.showCoordinates}
             visionHelperEnabled={settings.visionHelperEnabled}
             voiceCoachEnabled={settings.voiceCoachEnabled}
+            soundEnabled={settings.soundEnabled}
+            onToggleSound={handleToggleSound}
             onLessonCompleted={handleAcademyLessonCompleted}
             onNextLesson={handleNextAcademyLesson}
             onBackToMap={() => {
@@ -361,6 +380,7 @@ export const ChessAdventureApp: React.FC = () => {
             puzzle={activePuzzle}
             settings={settings}
             hasNextLevel={hasNextLevel}
+            onToggleSound={handleToggleSound}
             onToggleVisionHelper={() =>
               handleUpdateSettings({ visionHelperEnabled: !settings.visionHelperEnabled })
             }
@@ -386,6 +406,8 @@ export const ChessAdventureApp: React.FC = () => {
         {activeTab === 'match' && (
           <RealMatchArena
             settings={settings}
+            onToggleSound={handleToggleSound}
+            onActiveMatchChange={setIsMatchPlaying}
             onRecordMatchMove={handleRecordMatchMove}
             onMatchComplete={handleMatchComplete}
             onSessionTime={(m) => handleSessionTime('match', m)}
@@ -396,6 +418,7 @@ export const ChessAdventureApp: React.FC = () => {
           <QuickDrillArena
             progress={progress}
             settings={settings}
+            onToggleSound={handleToggleSound}
             onDrillSolved={handleDrillSolved}
             onDrillAttemptTelemetry={handlePuzzleAttemptTelemetry}
             onSessionTime={(m) => handleSessionTime('drill', m)}
@@ -413,7 +436,9 @@ export const ChessAdventureApp: React.FC = () => {
         )}
       </main>
 
-      <BottomNav activeTab={activeTab} onChangeTab={handleTabChange} />
+      {!isImmersiveGameplay && (
+        <BottomNav activeTab={activeTab} onChangeTab={handleTabChange} />
+      )}
 
       {showPlayground && (
         <PiecePlaygroundModal

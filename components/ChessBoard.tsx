@@ -3,9 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import { Chess, type Color, type Move, type Square } from 'chess.js';
 import { motion } from 'motion/react';
-import { ShieldAlert, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Check, Crown, Hash, ShieldAlert } from 'lucide-react';
 import { ChessPieceSvg } from './ChessPieces';
 import { FILES, RANKS, getAttackedSquares } from '@/lib/chess-helpers';
+import type { SquareBadgesMap } from '@/lib/board-badges';
 
 export interface ChessBoardProps {
   fen: string;
@@ -24,12 +25,16 @@ export interface ChessBoardProps {
   goalSquares?: Square[];
   /** Red danger squares guarded by enemy pieces (e.g. King safety drills) */
   dangerSquares?: Square[];
-  /** Brief amber/sky highlight when showing a legal-but-suboptimal move before snap-back */
+  /** Brief amber highlight when showing a legal-but-suboptimal move before snap-back */
   suboptimalSquare?: Square | null;
   /** Red attack arrow from a defending enemy piece to an unsafe target square */
   attackArrow?: { from: Square; to: Square } | null;
   /** Translucent emerald/gold demo arrow for the Show-Then-Do lesson intro preview */
   demoArrow?: { from: Square; to: Square } | null;
+  /** Chess.com-style square corner badges after completing a drill/mate */
+  squareBadges?: SquareBadgesMap;
+  /** Optional wrapper size class override (defaults to edge-to-edge max-w-[480px]) */
+  className?: string;
   onMoveAttempt: (from: Square, to: Square) => void;
   onPieceSelect?: (square: Square) => void;
   onIllegalCheckClick?: () => void;
@@ -53,6 +58,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   suboptimalSquare = null,
   attackArrow = null,
   demoArrow = null,
+  squareBadges = {},
+  className,
   onMoveAttempt,
   onPieceSelect,
   onIllegalCheckClick,
@@ -183,11 +190,14 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     <div
       dir="ltr"
       data-testid="chessboard-8x8"
-      className="relative select-none rounded-2xl p-1.5 sm:p-2.5 bg-[#3B281A] shadow-[0_12px_30px_rgba(20,40,20,0.26)] border-4 border-[#5A3F2B] w-full max-w-[min(92vw,50dvh)] sm:max-w-[min(84vw,56dvh)] lg:max-w-[min(52vw,62dvh)] aspect-square mx-auto"
+      className={
+        className ??
+        'relative select-none w-full max-w-[min(480px,calc(100dvh-268px))] mx-auto aspect-square shrink-0'
+      }
     >
       <div
         data-testid="chessboard-grid"
-        className="grid grid-cols-8 grid-rows-8 w-full h-full rounded-xl overflow-hidden border-2 border-[#2A1C14] touch-none"
+        className="grid grid-cols-8 grid-rows-8 w-full h-full overflow-hidden touch-none sm:rounded-[3px] shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
       >
         {RANKS.map((rank, rIdx) =>
           FILES.map((file, cIdx) => {
@@ -207,26 +217,27 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const isGoalSquare = goalSquares.includes(sq);
             const isDangerSquare = dangerSquares.includes(sq);
             const isSuboptimalSquare = suboptimalSquare === sq;
+            const cornerBadge = squareBadges[sq];
 
-            // Classic high-contrast tournament chess palette (#EEEED2 / #769656 / #F6F669)
-            let squareBg = isLight ? 'bg-[#EEEED2]' : 'bg-[#769656]';
+            // Classic Chess.com high-contrast Ice-White (#DEE3E6) & Slate-Blue (#8CA2AD) palette
+            let squareBg = isLight ? 'bg-[#DEE3E6]' : 'bg-[#8CA2AD]';
             if (isLastMove) {
-              squareBg = isLight ? 'bg-[#F6F669]/80' : 'bg-[#BACA44]';
+              squareBg = isLight ? 'bg-[#C9DD87]' : 'bg-[#89B06A]';
             }
             if (isDangerSquare && !isSelected) {
               squareBg = isLight ? 'bg-rose-200/95' : 'bg-rose-500/80';
             }
             if (isGoalSquare && !isSelected) {
-              squareBg = isLight ? 'bg-teal-200/95' : 'bg-teal-600/90';
+              squareBg = isLight ? 'bg-teal-200/95' : 'bg-teal-600/85';
             }
             if (isSelected) {
-              squareBg = 'bg-[#F6F669]';
+              squareBg = isLight ? 'bg-[#D7E479]' : 'bg-[#A1BC58]';
             }
             if (isSuboptimalSquare) {
               squareBg = 'bg-amber-300';
             }
-            if (isKingInCheck) {
-              squareBg = 'bg-rose-500';
+            if (isKingInCheck && cornerBadge !== 'mate') {
+              squareBg = 'bg-rose-500/90';
             }
             if (isBlunderTarget) {
               squareBg = 'bg-amber-400';
@@ -235,7 +246,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
               squareBg = 'bg-orange-500';
             }
 
-            const coordColor = isLight ? 'text-[#5A7542]' : 'text-[#EEEED2]';
+            const coordColor = isLight ? 'text-[#738A96]' : 'text-[#EEF3F6]';
             const showShieldWarning =
               showLegalDots &&
               visionHelperEnabled &&
@@ -243,7 +254,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
               isLegalTarget &&
               isAttackedByEnemy;
 
-            const pieceLabel = piece ? `${piece.color === 'w' ? 'أبيض' : 'أسود'} ${piece.type} ${sq}` : `مربع ${sq}`;
+            const pieceLabel = piece
+              ? `${piece.color === 'w' ? 'أبيض' : 'أسود'} ${piece.type} ${sq}`
+              : `مربع ${sq}`;
 
             return (
               <button
@@ -255,22 +268,24 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 onDragStart={(e) => handleDragStart(sq, e)}
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDrop(sq, e)}
-                draggable={Boolean(interactive && piece && piece.color === playerColor && chess.turn() === playerColor)}
-                className={`relative flex items-center justify-center w-full h-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:z-10 ${squareBg}`}
+                draggable={Boolean(
+                  interactive && piece && piece.color === playerColor && chess.turn() === playerColor
+                )}
+                className={`relative flex items-center justify-center w-full h-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#81B64C] focus-visible:z-10 ${squareBg}`}
               >
-                {/* Rank coordinate on leftmost column (file a) */}
+                {/* Crisp inset rank coordinate on leftmost column (file a) */}
                 {showCoordinates && cIdx === 0 && (
                   <span
-                    className={`absolute top-0.5 left-1 text-[9px] sm:text-[11px] font-bold leading-none pointer-events-none ${coordColor}`}
+                    className={`absolute top-0.5 left-1 text-[10px] sm:text-[11px] font-extrabold leading-none pointer-events-none select-none ${coordColor}`}
                   >
                     {rank}
                   </span>
                 )}
 
-                {/* File coordinate on bottom rank (rank 1) */}
+                {/* Crisp inset file coordinate on bottom rank (rank 1) */}
                 {showCoordinates && rIdx === 7 && (
                   <span
-                    className={`absolute bottom-0.5 right-1 text-[9px] sm:text-[11px] font-bold leading-none pointer-events-none ${coordColor}`}
+                    className={`absolute bottom-0.5 right-1 text-[10px] sm:text-[11px] font-extrabold leading-none pointer-events-none select-none ${coordColor}`}
                   >
                     {file}
                   </span>
@@ -279,8 +294,10 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 {/* Smart Hint pulsing ring (Hint 1 = source piece, Hint 2 = target square) */}
                 {(isHintFrom || isHintTo) && (
                   <span
-                    className={`absolute inset-1 rounded-lg border-4 pointer-events-none animate-pulse z-20 ${
-                      isHintFrom ? 'border-amber-400 bg-amber-300/25' : 'border-sky-400 bg-sky-300/30'
+                    className={`absolute inset-1 rounded-md border-[3px] pointer-events-none animate-pulse z-20 ${
+                      isHintFrom
+                        ? 'border-amber-400 bg-amber-300/25'
+                        : 'border-[#81B64C] bg-[#81B64C]/25'
                     }`}
                   />
                 )}
@@ -289,7 +306,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 {isDangerSquare && (
                   <span
                     data-danger-square="true"
-                    className="absolute inset-0.5 rounded-lg border-2 border-rose-600/90 bg-rose-500/20 pointer-events-none z-10 flex items-start justify-end p-0.5"
+                    className="absolute inset-0.5 rounded-md border-2 border-rose-600/90 bg-rose-500/20 pointer-events-none z-10 flex items-start justify-end p-0.5"
                   >
                     <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-700 fill-rose-100 drop-shadow" />
                   </span>
@@ -299,7 +316,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 {isGoalSquare && (
                   <span
                     data-goal-square="true"
-                    className="absolute inset-0.5 rounded-lg border-[3px] border-teal-500 bg-teal-400/20 pointer-events-none z-10 flex items-center justify-center"
+                    className="absolute inset-0.5 rounded-md border-[3px] border-teal-500 bg-teal-400/20 pointer-events-none z-10 flex items-center justify-center"
                   >
                     {!piece && (
                       <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border-[3px] border-teal-700/80 bg-teal-300/60" />
@@ -313,8 +330,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     data-legal-dot="true"
                     className={`pointer-events-none z-10 ${
                       piece
-                        ? 'absolute inset-0.5 rounded-full border-4 border-emerald-500/85'
-                        : 'w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-emerald-600/75 ring-4 ring-emerald-200/70'
+                        ? 'absolute inset-[5%] rounded-full border-[4px] border-black/25'
+                        : 'w-[30%] h-[30%] rounded-full bg-black/22'
                     }`}
                   />
                 )}
@@ -322,7 +339,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 {/* Visual Threat Overlay: attacked legal move square gets a red warning shield */}
                 {showShieldWarning && (
                   <span
-                    className="absolute inset-0.5 rounded-lg border-2 border-rose-600 bg-rose-500/25 pointer-events-none z-20 flex items-start justify-end p-0.5"
+                    className="absolute inset-0.5 rounded-md border-2 border-rose-600 bg-rose-500/25 pointer-events-none z-20 flex items-start justify-end p-0.5"
                     title="مربع مهدد!"
                   >
                     <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-700 fill-rose-100 drop-shadow" />
@@ -336,23 +353,49 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   </span>
                 )}
 
-                {/* Chess Piece */}
+                {/* Large Crisp Classic Staunton Chess Piece (~88% of square) */}
                 {piece && (
                   <motion.div
                     layoutId={`piece-${sq}-${piece.color}-${piece.type}`}
-                    initial={{ scale: 0.9, opacity: 0.9 }}
+                    initial={{ scale: 0.92, opacity: 0.95 }}
                     animate={{
-                      scale: isSelected ? 1.1 : 1,
-                      y: isSelected ? -2 : 0,
+                      scale: isSelected ? 1.07 : 1,
+                      y: isSelected ? -1.5 : 0,
                       opacity: 1,
                     }}
-                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    className={`w-[84%] h-[84%] z-10 pointer-events-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)] ${
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    className={`w-[88%] h-[88%] z-10 pointer-events-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.22)] ${
                       isShaking ? 'animate-piece-shake' : ''
                     }`}
                   >
                     <ChessPieceSvg type={piece.type} color={piece.color} />
                   </motion.div>
+                )}
+
+                {/* Chess.com-Style Square Corner Badges (✓ winning piece, Crown winning King, Red Mate icon) */}
+                {cornerBadge && (
+                  <motion.span
+                    data-testid={`square-badge-${sq}`}
+                    data-badge-kind={cornerBadge}
+                    initial={{ scale: 0.4, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                    className={`absolute top-[2%] right-[2%] z-30 pointer-events-none w-[36%] h-[36%] min-w-[18px] min-h-[18px] max-w-[24px] max-h-[24px] rounded-full flex items-center justify-center shadow-[0_2px_5px_rgba(0,0,0,0.35)] ring-[1.5px] ring-white ${
+                      cornerBadge === 'mate'
+                        ? 'bg-[#E02828] text-white'
+                        : 'bg-[#81B64C] text-white'
+                    }`}
+                  >
+                    {cornerBadge === 'check' && (
+                      <Check className="w-[68%] h-[68%]" strokeWidth={3.5} />
+                    )}
+                    {cornerBadge === 'crown' && (
+                      <Crown className="w-[64%] h-[64%] fill-white" strokeWidth={2.2} />
+                    )}
+                    {cornerBadge === 'mate' && (
+                      <Hash className="w-[64%] h-[64%]" strokeWidth={3.2} />
+                    )}
+                  </motion.span>
                 )}
               </button>
             );
@@ -396,7 +439,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             data-from={attackArrow.from}
             data-to={attackArrow.to}
             viewBox="0 0 800 800"
-            className="absolute inset-1.5 sm:inset-2.5 w-[calc(100%-0.75rem)] sm:w-[calc(100%-1.25rem)] h-[calc(100%-0.75rem)] sm:h-[calc(100%-1.25rem)] pointer-events-none z-30"
+            className="absolute inset-0 w-full h-full pointer-events-none z-30"
           >
             <line
               x1={startX}
@@ -456,7 +499,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             data-from={demoArrow.from}
             data-to={demoArrow.to}
             viewBox="0 0 800 800"
-            className="absolute inset-1.5 sm:inset-2.5 w-[calc(100%-0.75rem)] sm:w-[calc(100%-1.25rem)] h-[calc(100%-0.75rem)] sm:h-[calc(100%-1.25rem)] pointer-events-none z-30"
+            className="absolute inset-0 w-full h-full pointer-events-none z-30"
           >
             <circle
               cx={x1}
@@ -472,40 +515,40 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
               cx={x2}
               cy={y2}
               r="38"
-              fill="#10B981"
-              fillOpacity="0.22"
-              stroke="#10B981"
+              fill="#81B64C"
+              fillOpacity="0.24"
+              stroke="#81B64C"
               strokeWidth="7"
               strokeDasharray="14 10"
-              strokeOpacity="0.9"
+              strokeOpacity="0.92"
             />
             <line
               x1={startX}
               y1={startY}
               x2={shaftEndX}
               y2={shaftEndY}
-              stroke="#10B981"
+              stroke="#81B64C"
               strokeWidth="24"
+              strokeLinecap="round"
+              opacity="0.82"
+            />
+            <line
+              x1={startX}
+              y1={startY}
+              x2={shaftEndX}
+              y2={shaftEndY}
+              stroke="#FEF08A"
+              strokeWidth="8"
               strokeLinecap="round"
               opacity="0.78"
             />
-            <line
-              x1={startX}
-              y1={startY}
-              x2={shaftEndX}
-              y2={shaftEndY}
-              stroke="#FDE68A"
-              strokeWidth="8"
-              strokeLinecap="round"
-              opacity="0.75"
-            />
             <polygon
               points={`${tipX},${tipY} ${headLeftX},${headLeftY} ${headRightX},${headRightY}`}
-              fill="#10B981"
+              fill="#81B64C"
               stroke="#FEF3C7"
               strokeWidth="5"
               strokeLinejoin="round"
-              opacity="0.9"
+              opacity="0.94"
             />
           </svg>
         );

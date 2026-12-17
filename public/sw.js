@@ -1,7 +1,7 @@
 // Lightweight Offline Service Worker for "شطرنج أنس"
 // Uses Cache-First for /audio/*.mp3 & static icons/manifest, and Network-First
 // for page navigations & /_next/static/* to prevent stale-chunk hydration issues.
-const CACHE_VERSION = 'anaschess-v5';
+const CACHE_VERSION = 'anaschess-v7';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const AUDIO_CACHE = `${CACHE_VERSION}-audio`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;

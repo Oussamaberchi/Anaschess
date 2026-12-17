@@ -8,8 +8,10 @@ interface ChessPieceSvgProps {
 }
 
 /**
- * Studio-grade 2.5D flat-vector Staunton chess pieces.
- * Consistent proportions, crisp silhouettes, subtle bevel shading, and drop shadow.
+ * Classic Chess.com-style Staunton vector pieces:
+ * - Pure white (#FFFFFF) with crisp dark outline (#1F2937) and subtle cool shading for player
+ * - Dark charcoal (#4A4D52) with crisp black outline (#18181B) and subtle specular highlight for opponent
+ * - Tight 45x45 proportions designed to fill ~86-90% of each board square clearly on mobile
  */
 export const ChessPieceSvg: React.FC<ChessPieceSvgProps> = ({
   type,
@@ -17,178 +19,245 @@ export const ChessPieceSvg: React.FC<ChessPieceSvgProps> = ({
   className = 'w-full h-full',
 }) => {
   const isWhite = color === 'w';
-  const primary = isWhite ? '#FFFDF9' : '#263142';
-  const shade = isWhite ? '#E5DEC9' : '#161E2B';
-  const highlight = isWhite ? '#FFFFFF' : '#404F66';
-  const stroke = isWhite ? '#2B3442' : '#0D131D';
-  const detail = isWhite ? '#334155' : '#E2E8F0';
-  const baseLip = isWhite ? '#D6CEB8' : '#0F1622';
+  const fill = isWhite ? '#FFFFFF' : '#4A4D52';
+  const shade = isWhite ? '#E5E7EB' : '#35383D';
+  const stroke = isWhite ? '#1F2937' : '#18181B';
+  const specular = isWhite ? '#FFFFFF' : '#9CA3AF';
+  const innerLine = isWhite ? '#374151' : '#D4D4D8';
 
   switch (type) {
     case 'p':
       return (
-        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-          {/* Contact shadow */}
-          <ellipse cx="24" cy="42.5" rx="12" ry="2.6" fill="rgba(15,23,42,0.18)" />
-          <g stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 45 45" className={className} aria-hidden="true">
+          <g stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             {/* Base */}
-            <rect x="12.5" y="37" width="23" height="4.5" rx="2.2" fill={baseLip} />
-            <path d="M14.5 37c0-3.2 4.2-6.2 9.5-6.2s9.5 3 9.5 6.2H14.5z" fill={primary} />
-            {/* Neck & Torso */}
-            <path d="M19 22.5c1.5-2.2 3.2-3 5-3s3.5.8 5 3c-1.5 2.7-1.6 5.5 0 8.5H19c1.6-3 1.5-5.8 0-8.5z" fill={primary} />
-            <path d="M24 19.5c1.8 0 3.5.8 5 3-1.5 2.7-1.6 5.5 0 8.5h-5V19.5z" fill={shade} stroke="none" />
-            <path d="M19 22.5c1.5-2.2 3.2-3 5-3s3.5.8 5 3c-1.5 2.7-1.6 5.5 0 8.5H19c1.6-3 1.5-5.8 0-8.5z" fill="none" />
-            {/* Head */}
-            <circle cx="24" cy="14" r="6" fill={primary} />
-            <path d="M21 11.5a3.5 3.5 0 0 1 4.5-1" stroke={highlight} strokeWidth="1.6" fill="none" />
+            <path
+              d="M11 39.5h23c0-4.2-3.4-6.8-6.4-8.2-1.8-2.6-2.4-6.1-1.1-9.2h-8c1.3 3.1.7 6.6-1.1 9.2-3 1.4-6.4 4-6.4 8.2z"
+              fill={fill}
+            />
+            {/* Subtle right shading */}
+            <path
+              d="M22.5 22.1h4c-1.3 3.1-.7 6.6 1.1 9.2 3 1.4 6.4 4 6.4 8.2H22.5V22.1z"
+              fill={shade}
+              stroke="none"
+            />
+            <path
+              d="M11 39.5h23c0-4.2-3.4-6.8-6.4-8.2-1.8-2.6-2.4-6.1-1.1-9.2h-8c1.3 3.1.7 6.6-1.1 9.2-3 1.4-6.4 4-6.4 8.2z"
+              fill="none"
+            />
+            {/* Base rim */}
+            <rect x="9.5" y="37.2" width="26" height="3.8" rx="1.6" fill={fill} />
             {/* Collar */}
-            <rect x="17.5" y="19.5" width="13" height="2.6" rx="1.3" fill={shade} />
+            <path d="M16 22.2c0-1.4 2.9-2.2 6.5-2.2s6.5.8 6.5 2.2-2.9 2-6.5 2-6.5-.6-6.5-2z" fill={fill} />
+            {/* Head */}
+            <circle cx="22.5" cy="14" r="5.8" fill={fill} />
+            {/* Specular highlight */}
+            <path
+              d="M19.4 11.4a3.6 3.6 0 0 1 4.1-1"
+              stroke={specular}
+              strokeWidth="1.35"
+              fill="none"
+            />
+            {!isWhite && (
+              <path d="M13 38.6h19" stroke={innerLine} strokeWidth="1" opacity="0.55" fill="none" />
+            )}
           </g>
         </svg>
       );
 
     case 'r':
       return (
-        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-          <ellipse cx="24" cy="42.5" rx="14" ry="2.6" fill="rgba(15,23,42,0.18)" />
-          <g stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {/* Base */}
-            <rect x="10" y="36.5" width="28" height="5" rx="2" fill={baseLip} />
-            <path d="M12.5 36.5l2.5-4h18l2.5 4h-23z" fill={shade} />
-            {/* Tower Body */}
-            <path d="M15 20h18v12.5H15V20z" fill={primary} />
-            <path d="M25.5 20H33v12.5h-7.5V20z" fill={shade} stroke="none" />
-            <rect x="15" y="20" width="18" height="12.5" fill="none" />
-            {/* Battlements */}
-            <path d="M12 10h5v4h4v-4h6v4h4v-4h5v7l-3 3H15l-3-3v-7z" fill={primary} />
-            <path d="M15 20h18" stroke={detail} strokeWidth="1.5" />
-            <path d="M15.5 32.5h17" stroke={detail} strokeWidth="1.5" />
-            <path d="M17.5 22v8" stroke={highlight} strokeWidth="1.6" fill="none" />
+        <svg viewBox="0 0 45 45" className={className} aria-hidden="true">
+          <g stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            {/* Stepped Base */}
+            <rect x="8.5" y="36.2" width="28" height="4.5" rx="1.5" fill={fill} />
+            <path d="M11.5 36.2l2.2-3.7h17.6l2.2 3.7h-22z" fill={shade} />
+            {/* Tower Shaft */}
+            <path d="M14 19h17l1 13.5H13L14 19z" fill={fill} />
+            <path d="M23.5 19H31l1 13.5h-8.5V19z" fill={shade} stroke="none" />
+            <path d="M14 19h17l1 13.5H13L14 19z" fill="none" />
+            {/* Crown / Battlements */}
+            <path
+              d="M10.5 8h5.2v4h4.2V8h5.2v4h4.2V8h5.2v7.2L31 19H14l-3.5-3.8V8z"
+              fill={fill}
+            />
+            {/* Crisp inner architectural lines */}
+            <path d="M12.5 15.6h20" stroke={innerLine} strokeWidth="1.25" opacity={isWhite ? '0.65' : '0.55'} />
+            <path d="M14.2 19h16.6" stroke={innerLine} strokeWidth="1.25" opacity={isWhite ? '0.65' : '0.55'} />
+            <path d="M13.5 32.5h18" stroke={innerLine} strokeWidth="1.25" opacity={isWhite ? '0.65' : '0.55'} />
+            <path d="M16.5 21.5v8.5" stroke={specular} strokeWidth="1.3" opacity="0.7" fill="none" />
           </g>
         </svg>
       );
 
     case 'n':
       return (
-        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-          <ellipse cx="24" cy="42.5" rx="14" ry="2.6" fill="rgba(15,23,42,0.18)" />
-          <g stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {/* Base */}
-            <rect x="10.5" y="36.5" width="27" height="5" rx="2" fill={baseLip} />
-            {/* Horse Profile */}
+        <svg viewBox="0 0 45 45" className={className} aria-hidden="true">
+          <g stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            {/* Pedestal Base */}
+            <rect x="8.5" y="36.2" width="28" height="4.5" rx="1.5" fill={fill} />
+            {/* Sculpted Classic Staunton Horse Profile */}
             <path
-              d="M15 36.5c0-8.5 7.5-7 7.5-15.5-3.2 2.4-6.8 2.8-9.5 1.4-1.5-.8-2-2.6-1-4.2l5.2-6.8c1-1.3 2.5-2.1 5.2-2.4 10.2 1 16 8.2 15.6 27.5H15z"
-              fill={primary}
+              d="M13.5 36.2c.2-7.8 6.8-8.2 7.5-15.6-2.4 1.6-5.2 2.4-7.6 1.7-1.6-.5-2.6-2.2-1.8-3.9l4.8-7.4c.9-1.4 2.1-2.3 3.7-2.7l.7-3.3 3.6 2.8c8.8.8 14.1 8.4 13.8 28.4H13.5z"
+              fill={fill}
             />
-            {/* 2.5D Mane Shading */}
+            {/* Right Mane Shading */}
             <path
-              d="M27.5 11.5c5.5 2.5 8.5 9.5 8 24H31c.5-11-2-19-5.5-23.5l2-.5z"
+              d="M25 8.8c6.8 1.5 11.4 8.5 11.1 26.2h-4.6c.4-12.2-2.2-21-7.2-25.8l.7-.4z"
               fill={shade}
               stroke="none"
             />
             <path
-              d="M15 36.5c0-8.5 7.5-7 7.5-15.5-3.2 2.4-6.8 2.8-9.5 1.4-1.5-.8-2-2.6-1-4.2l5.2-6.8c1-1.3 2.5-2.1 5.2-2.4 10.2 1 16 8.2 15.6 27.5H15z"
+              d="M13.5 36.2c.2-7.8 6.8-8.2 7.5-15.6-2.4 1.6-5.2 2.4-7.6 1.7-1.6-.5-2.6-2.2-1.8-3.9l4.8-7.4c.9-1.4 2.1-2.3 3.7-2.7l.7-3.3 3.6 2.8c8.8.8 14.1 8.4 13.8 28.4H13.5z"
               fill="none"
             />
-            {/* Ear */}
-            <path d="M16.5 12.5l-1.5-4 4.2 2.2" fill={primary} />
-            {/* Eye & Bridle highlight */}
-            <circle cx="19" cy="15.5" r="1.3" fill={detail} stroke="none" />
-            <path d="M13.5 19.2c.8-.5 1.5-.3 1.8.3" stroke={detail} strokeWidth="1.4" fill="none" />
+            {/* Inner Ear */}
+            <path d="M18 10l-2-3.8 4.4 1.9" fill={fill} />
+            {/* Eye & Nostril */}
+            <circle cx="19.2" cy="14" r="1.35" fill={innerLine} stroke="none" />
+            <circle cx="14.2" cy="19" r="0.95" fill={innerLine} stroke="none" />
+            {/* Mane curve highlight */}
+            <path
+              d="M27.2 12.2c4.1 3.3 6.2 9.4 6.2 18.8"
+              stroke={specular}
+              strokeWidth="1.25"
+              opacity={isWhite ? '0.8' : '0.5'}
+              fill="none"
+            />
           </g>
         </svg>
       );
 
     case 'b':
       return (
-        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-          <ellipse cx="24" cy="42.5" rx="13" ry="2.6" fill="rgba(15,23,42,0.18)" />
-          <g stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {/* Base */}
-            <rect x="11.5" y="36.5" width="25" height="5" rx="2" fill={baseLip} />
-            <path d="M13.5 36.5c2.8-2.2 6.5-2.8 10.5-2.8s7.7.6 10.5 2.8H13.5z" fill={shade} />
+        <svg viewBox="0 0 45 45" className={className} aria-hidden="true">
+          <g stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            {/* Base ribbons & pedestal */}
+            <path
+              d="M8.5 38.5c3.8-1.4 8.2-2 14-2s10.2.6 14 2c-.8 1.8-2.4 2.5-4.5 2.5H13c-2.1 0-3.7-.7-4.5-2.5z"
+              fill={fill}
+            />
+            <path d="M13.5 36.4c2.8-2.2 5.8-3 9-3s6.2.8 9 3h-18z" fill={shade} />
             {/* Mitre Body */}
             <path
-              d="M16 33.7c-2.6-5.2-1.4-13 8-19.7 9.4 6.7 10.6 14.5 8 19.7H16z"
-              fill={primary}
+              d="M15.2 33.4c-3.2-5.4-1.8-13.8 7.3-21.2 9.1 7.4 10.5 15.8 7.3 21.2H15.2z"
+              fill={fill}
             />
             <path
-              d="M24 14c7 5.2 8.5 12.5 6.8 18.7H24V14z"
+              d="M22.5 12.2c7.2 6.2 8.4 13.8 6.2 20.2h-6.2V12.2z"
               fill={shade}
               stroke="none"
             />
             <path
-              d="M16 33.7c-2.6-5.2-1.4-13 8-19.7 9.4 6.7 10.6 14.5 8 19.7H16z"
+              d="M15.2 33.4c-3.2-5.4-1.8-13.8 7.3-21.2 9.1 7.4 10.5 15.8 7.3 21.2H15.2z"
               fill="none"
             />
-            {/* Top Finial */}
-            <circle cx="24" cy="9.5" r="3" fill={primary} />
-            {/* Diagonal Sash / Cross */}
-            <path d="M20.5 20.5l7 7M27.5 20.5l-7 7" stroke={detail} strokeWidth="1.9" />
-            <path d="M18.5 25c0-3 1.5-6 3.5-8" stroke={highlight} strokeWidth="1.5" fill="none" />
+            {/* Top Finial Orb */}
+            <circle cx="22.5" cy="8.5" r="2.8" fill={fill} />
+            {/* Classic Mitre Slash + Cross */}
+            <path
+              d="M22.5 19.2v6.4M19.3 22.4h6.4"
+              stroke={innerLine}
+              strokeWidth="1.8"
+            />
+            <path d="M15.8 31.2c3.8-1.1 9.6-1.1 13.4 0" stroke={innerLine} strokeWidth="1.2" opacity="0.65" fill="none" />
+            <path d="M17.4 23.5c.3-3.2 1.7-6 3.5-8.2" stroke={specular} strokeWidth="1.25" opacity="0.7" fill="none" />
           </g>
         </svg>
       );
 
     case 'q':
       return (
-        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-          <ellipse cx="24" cy="42.5" rx="14.5" ry="2.6" fill="rgba(15,23,42,0.18)" />
-          <g stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 45 45" className={className} aria-hidden="true">
+          <g stroke={stroke} strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
             {/* Base */}
-            <rect x="10.5" y="36.5" width="27" height="5" rx="2" fill={baseLip} />
-            <path d="M12.5 32.5c4-1.6 19-1.6 23 0l1.5 4h-26l1.5-4z" fill={shade} />
-            {/* Crown Body */}
+            <path d="M10.5 36.2c4-1.5 20-1.5 24 0l1 4.2H9.5l1-4.2z" fill={fill} />
+            <path d="M12.2 32.4c4.2-1.4 16.4-1.4 20.6 0l1.4 3.8H10.8l1.4-3.8z" fill={shade} />
+            {/* 5-Pointed Royal Crown Body */}
             <path
-              d="M9.5 16.5l4.8 16h19.4l4.8-16-7.2 7.2L24 11.5l-7.3 12.2-7.2-7.2z"
-              fill={primary}
+              d="M7.5 15.5l4.7 16.9h20.6l4.7-16.9-6.6 8.3-2.5-11.2-5.9 10.4-5.9-10.4-2.5 11.2-6.6-8.3z"
+              fill={fill}
             />
             <path
-              d="M24 11.5l7.3 12.2 7.2-7.2-4.8 16H24V11.5z"
+              d="M22.5 23l5.9-10.4 2.5 11.2 6.6-8.3-4.7 16.9H22.5V23z"
               fill={shade}
               stroke="none"
             />
             <path
-              d="M9.5 16.5l4.8 16h19.4l4.8-16-7.2 7.2L24 11.5l-7.3 12.2-7.2-7.2z"
+              d="M7.5 15.5l4.7 16.9h20.6l4.7-16.9-6.6 8.3-2.5-11.2-5.9 10.4-5.9-10.4-2.5 11.2-6.6-8.3z"
               fill="none"
             />
-            {/* Crown Jewels */}
-            <circle cx="8.5" cy="14" r="2.4" fill={primary} />
-            <circle cx="15.5" cy="10" r="2.4" fill={primary} />
-            <circle cx="24" cy="8.5" r="2.7" fill={isWhite ? '#FCD34D' : '#F59E0B'} />
-            <circle cx="32.5" cy="10" r="2.4" fill={primary} />
-            <circle cx="39.5" cy="14" r="2.4" fill={primary} />
+            {/* 5 Crown Orbs */}
+            <circle cx="6.8" cy="13.2" r="2.5" fill={fill} />
+            <circle cx="14.2" cy="9.8" r="2.5" fill={fill} />
+            <circle cx="22.5" cy="8.2" r="2.7" fill={fill} />
+            <circle cx="30.8" cy="9.8" r="2.5" fill={fill} />
+            <circle cx="38.2" cy="13.2" r="2.5" fill={fill} />
+            {/* Crisp Crown Band Highlights */}
+            <path
+              d="M12.5 34.4c4.5-1.2 15.5-1.2 20 0"
+              stroke={innerLine}
+              strokeWidth="1.2"
+              opacity={isWhite ? '0.6' : '0.65'}
+              fill="none"
+            />
+            <path
+              d="M11.5 38.4c5-1.1 17-1.1 22 0"
+              stroke={innerLine}
+              strokeWidth="1.2"
+              opacity={isWhite ? '0.6' : '0.65'}
+              fill="none"
+            />
           </g>
         </svg>
       );
 
     case 'k':
       return (
-        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-          <ellipse cx="24" cy="42.5" rx="14.5" ry="2.6" fill="rgba(15,23,42,0.18)" />
-          <g stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {/* Cross */}
-            <path d="M24 6.5v6.5M20.8 9.5h6.4" stroke={stroke} strokeWidth="2.6" />
+        <svg viewBox="0 0 45 45" className={className} aria-hidden="true">
+          <g stroke={stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            {/* Royal Cross Finial */}
+            <path d="M22.5 5.2v6.6M19.2 8.2h6.6" stroke={stroke} strokeWidth="2.5" />
             {/* Base */}
-            <rect x="10.5" y="36.5" width="27" height="5" rx="2" fill={baseLip} />
-            <rect x="12.5" y="32" width="23" height="4.5" rx="1.6" fill={shade} />
-            {/* Crown Body */}
+            <path d="M10.5 36.2c4-1.5 20-1.5 24 0l1 4.2H9.5l1-4.2z" fill={fill} />
+            <path d="M12.2 32.2c4.2-1.4 16.4-1.4 20.6 0l1.4 4H10.8l1.4-4z" fill={shade} />
+            {/* Crown Twin Lobes */}
             <path
-              d="M24 14.5c4.5-3.2 12.5-1.5 12.5 5.5 0 4.6-4.8 7.8-7.2 12H18.7c-2.4-4.2-7.2-7.4-7.2-12 0-7 8-8.7 12.5-5.5z"
-              fill={primary}
+              d="M22.5 14.2c4.5-3.4 13-1.6 13 5.8 0 4.8-4.2 8-6.4 12.2H15.9c-2.2-4.2-6.4-7.4-6.4-12.2 0-7.4 8.5-9.2 13-5.8z"
+              fill={fill}
             />
             <path
-              d="M24 14.5c4.5-3.2 12.5-1.5 12.5 5.5 0 4.6-4.8 7.8-7.2 12H24V14.5z"
+              d="M22.5 14.2c4.5-3.4 13-1.6 13 5.8 0 4.8-4.2 8-6.4 12.2H22.5V14.2z"
               fill={shade}
               stroke="none"
             />
             <path
-              d="M24 14.5c4.5-3.2 12.5-1.5 12.5 5.5 0 4.6-4.8 7.8-7.2 12H18.7c-2.4-4.2-7.2-7.4-7.2-12 0-7 8-8.7 12.5-5.5z"
+              d="M22.5 14.2c4.5-3.4 13-1.6 13 5.8 0 4.8-4.2 8-6.4 12.2H15.9c-2.2-4.2-6.4-7.4-6.4-12.2 0-7.4 8.5-9.2 13-5.8z"
               fill="none"
             />
-            {/* Center Crown Rib */}
-            <path d="M24 15v17" stroke={detail} strokeWidth="1.5" />
-            <path d="M16 29.5c4-1.5 12-1.5 16 0" stroke={detail} strokeWidth="1.5" fill="none" />
+            {/* Center Crown Rib & Collar Lines */}
+            <path d="M22.5 14.6v16.8" stroke={innerLine} strokeWidth="1.5" opacity={isWhite ? '0.75' : '0.7'} />
+            <path
+              d="M14.5 29.8c4.2-1.4 11.8-1.4 16 0"
+              stroke={innerLine}
+              strokeWidth="1.25"
+              opacity={isWhite ? '0.65' : '0.65'}
+              fill="none"
+            />
+            <path
+              d="M12.2 34.4c4.6-1.2 16-1.2 20.6 0"
+              stroke={innerLine}
+              strokeWidth="1.2"
+              opacity={isWhite ? '0.6' : '0.65'}
+              fill="none"
+            />
+            <path
+              d="M12.8 19.6c0-3 2.3-4.7 5-4.3"
+              stroke={specular}
+              strokeWidth="1.25"
+              opacity="0.7"
+              fill="none"
+            />
           </g>
         </svg>
       );

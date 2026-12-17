@@ -509,7 +509,7 @@ export const AUDIO_MANIFEST: Record<AudioKey, AudioManifestEntry> = {
   demo_r4_l1: {
     key: 'demo_r4_l1',
     category: 'demo',
-    textArVocalized: 'شَاهِدْ يَا أَنَسْ، فِي قُبْلَةِ الْمَوْتِ يَقْتَرِبُ الْوَزِيرُ أَمَامَ الْمَلِكِ الْأَسْوَدِ بِدَعْمِ قِطْعَةٍ صَدِيقَةٍ فَيَصْنَعُ كِشّ مَاتْ.',
+    textArVocalized: 'شَاهِدْ يَا أَنَسْ، فِي حِصَارِ الْوَزِيرِ يَقْتَرِبُ الْوَزِيرُ أَمَامَ الْمَلِكِ الْأَسْوَدِ بِدَعْمِ قِطْعَةٍ صَدِيقَةٍ فَيَصْنَعُ كِشّ مَاتْ.',
     toneHint: 'Exciting, clear lesson intro',
   },
   demo_r4_l2: {

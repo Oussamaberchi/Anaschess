@@ -38,8 +38,8 @@ export const PIECE_STORIES: Record<PieceSymbol, PieceStoryInfo> = {
   q: {
     piece: 'q',
     nameAr: 'الوزير',
-    nicknameAr: 'البطلة الخارقة',
-    shortRuleAr: 'أقوى قطعة! تمشي مثل القلعة والفيل معاً في كل الجهات.',
+    nicknameAr: 'البطل الخارق',
+    shortRuleAr: 'أقوى قطعة! يمشي مثل القلعة والفيل معاً في كل الجهات.',
     storyVoiceAr: 'مرحباً! أنا الوزير، أقوى قطعة في الرقعة! أمشي بخطوط مستقيمة مثل القلعة، ومائلة مثل الفيل!',
     patternHintAr: 'مستقيم ومائل في كل الجهات',
     accentBg: 'bg-violet-50',

@@ -6,17 +6,16 @@ import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Crown,
   Heart,
   Lightbulb,
   Play,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Star,
   Trophy,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   getAcademyRankById,
@@ -39,10 +38,12 @@ import {
   getActiveDrillGoalSquares,
   getActiveDrillHintMove,
 } from '@/lib/academy-evaluator';
+import { computeSolveBadges } from '@/lib/board-badges';
 import { soundEngine } from '@/lib/sound-effects';
 import { voicePlayer } from '@/src/utils/voicePlayer';
 import { ChessBoard } from './ChessBoard';
 import { ChessPieceSvg } from './ChessPieces';
+import { CoachSpeechSlot, type CoachBubbleTone } from './CoachSpeechSlot';
 
 interface AcademyLessonScreenProps {
   lesson: AcademyLesson;
@@ -50,6 +51,8 @@ interface AcademyLessonScreenProps {
   showCoordinates: boolean;
   visionHelperEnabled: boolean;
   voiceCoachEnabled: boolean;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   onLessonCompleted: (
     lesson: AcademyLesson,
     starsEarned: number,
@@ -75,6 +78,8 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   showCoordinates,
   visionHelperEnabled,
   voiceCoachEnabled,
+  soundEnabled,
+  onToggleSound,
   onLessonCompleted,
   onNextLesson,
   onBackToMap,
@@ -87,6 +92,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   const [selectedProceduralPiece, setSelectedProceduralPiece] = useState<PieceSymbol>(
     lesson.focusPiece ?? 'r'
   );
+  const [showPiecePickerOverlay, setShowPiecePickerOverlay] = useState(false);
 
   const activeDrills: AcademyDrill[] = useMemo(() => {
     if (lesson.proceduralMode) {
@@ -116,6 +122,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     null
   );
   const [drillSolvedFlash, setDrillSolvedFlash] = useState(false);
+  const [solvedWasCheckmate, setSolvedWasCheckmate] = useState(false);
   const [lessonCompleted, setLessonCompleted] = useState(false);
 
   // Interactive 2.5s Show-Then-Do Intro Demo before Drill 1 (non-Boss lessons)
@@ -228,7 +235,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     };
   }, [introDemoActive, introDemoRunKey, introAfterMoveFen]);
 
-  // Auto-play Lesson Intro Demo clip (`demo_rX_lY` or Rank 6 mini-game intro) when Intro Demo starts
+  // Auto-play Lesson Intro Demo clip when Intro Demo starts
   useEffect(() => {
     if (!voiceCoachEnabled || !introDemoActive || !introDemoAudioKey || lessonCompleted || bossFailed) {
       return;
@@ -294,10 +301,17 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   const hintsDisabled = Boolean(currentDrill.disableHints || isBossLesson);
   const showLegalDots =
     !introDemoActive &&
+    !drillSolvedFlash &&
     !hintsDisabled &&
     (Boolean(currentDrill.showLegalDotsByDefault) || hintLevel > 0 || consecutiveMistakes >= 2);
 
   const displayedFen = (introDemoActive ? introDemoFen : null) ?? previewFen ?? currentFen;
+
+  // Square corner badges when a drill move completes (green ✓, green King crown, red mate icon)
+  const squareBadges = useMemo(() => {
+    if (!drillSolvedFlash) return {};
+    return computeSolveBadges(currentFen, lastMove?.to ?? null, 'w');
+  }, [drillSolvedFlash, currentFen, lastMove]);
 
   const loadDrillListAtIndex = useCallback(
     (drillsList: AcademyDrill[], nextIdx: number) => {
@@ -315,6 +329,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
       setDangerAttackers([]);
       setPendingPromotion(null);
       setDrillSolvedFlash(false);
+      setSolvedWasCheckmate(false);
       setHintLevel(0);
       setConsecutiveMistakes(0);
       setShakingSquare(null);
@@ -342,6 +357,10 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   const handleRestartCurrentDrill = () => {
     soundEngine.playSelect();
     voicePlayer.stop();
+    if (introDemoActive) {
+      handleReplayIntroDemo();
+      return;
+    }
     loadDrillListAtIndex(activeDrills, drillIdx);
   };
 
@@ -364,6 +383,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     if (!lesson.proceduralMode) return;
     soundEngine.playSelect();
     voicePlayer.stop();
+    setShowPiecePickerOverlay(false);
     const nextSeed = sessionSeed + 1;
     const pieceToUse = nextPiece ?? selectedProceduralPiece;
     const nextDrills = generateProceduralSession({
@@ -386,13 +406,56 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   };
 
   const handleManualHint = () => {
-    if (hintsDisabled || introDemoActive) return;
+    if (hintsDisabled || introDemoActive || drillSolvedFlash) return;
     soundEngine.playSelect();
     const nextLevel: 1 | 2 = hintLevel === 0 ? 1 : 2;
     setHintLevel(nextLevel);
     setHintsUsed((h) => h + 1);
     if (voiceCoachEnabled) {
       voicePlayer.play('hint_prompt', true);
+    }
+  };
+
+  const handleAdvanceAfterSolved = () => {
+    if (!drillSolvedFlash) return;
+    soundEngine.playSelect();
+    voicePlayer.stop();
+
+    const isLastDrill = drillIdx + 1 >= totalDrills;
+    if (!isLastDrill) {
+      loadDrillListAtIndex(activeDrills, drillIdx + 1);
+      return;
+    }
+
+    // Complete lesson / Boss Challenge
+    setDrillSolvedFlash(false);
+    setLessonCompleted(true);
+    setIsBusy(false);
+    if (!completedReportedRef.current) {
+      completedReportedRef.current = true;
+      const stars = isBossLesson
+        ? hearts >= 3
+          ? 3
+          : hearts === 2
+          ? 2
+          : 1
+        : totalMistakes === 0 && hintsUsed <= 1
+        ? 3
+        : totalMistakes <= 3
+        ? 2
+        : 1;
+      const gems = (isBossLesson ? 18 : 8) + stars * 3;
+      soundEngine.playVictory();
+      if (voiceCoachEnabled) {
+        voicePlayer.play(
+          isBossLesson
+            ? getRankVictoryAudioKey(lesson.rankId)
+            : lesson.order === 6
+            ? 'rank_complete'
+            : 'lesson_complete'
+        );
+      }
+      onLessonCompleted(lesson, stars, gems, totalMistakes);
     }
   };
 
@@ -491,6 +554,7 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     }
 
     if (!evalResult.completedDrill) {
+      // Multi-step drill: wait strictly for step_good audio + 350ms natural pause before opponent reply
       setIsBusy(true);
       const token = transitionTokenRef.current;
       void (async () => {
@@ -518,59 +582,22 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
       return;
     }
 
-    // Drill completed! Lock board cleanly while winning praise finishes playing.
-    setIsBusy(true);
+    // Drill completed! Lock board, display corner badges, play full praise uninterrupted, enable green التالي button!
+    let isMate = false;
+    try {
+      isMate = new Chess(evalResult.afterPlayerFen).isCheckmate();
+    } catch {
+      isMate = false;
+    }
+
+    setIsBusy(false);
+    setSolvedWasCheckmate(isMate);
     setDrillSolvedFlash(true);
     soundEngine.playStar();
 
-    const isLastDrill = drillIdx + 1 >= totalDrills;
-    const token = transitionTokenRef.current;
-
-    if (!isLastDrill) {
-      void (async () => {
-        if (voiceCoachEnabled) {
-          await voicePlayer.playVoiceAndWait(getPraiseAudioKey(drillIdx));
-        }
-        await waitBreathingPause(350, token);
-        if (transitionTokenRef.current !== token || !isMountedRef.current) return;
-        loadDrillListAtIndex(activeDrills, drillIdx + 1);
-      })();
-      return;
+    if (voiceCoachEnabled) {
+      voicePlayer.play(getPraiseAudioKey(drillIdx));
     }
-
-    // Entire lesson or Boss Challenge completed! Show inline seamless completion card (no modal)
-    schedule(() => {
-      if (transitionTokenRef.current !== token || !isMountedRef.current) return;
-      setDrillSolvedFlash(false);
-      setLessonCompleted(true);
-      setIsBusy(false);
-      if (!completedReportedRef.current) {
-        completedReportedRef.current = true;
-        const stars = isBossLesson
-          ? hearts >= 3
-            ? 3
-            : hearts === 2
-            ? 2
-            : 1
-          : totalMistakes === 0 && hintsUsed <= 1
-          ? 3
-          : totalMistakes <= 3
-          ? 2
-          : 1;
-        const gems = (isBossLesson ? 18 : 8) + stars * 3;
-        soundEngine.playVictory();
-        if (voiceCoachEnabled) {
-          voicePlayer.play(
-            isBossLesson
-              ? getRankVictoryAudioKey(lesson.rankId)
-              : lesson.order === 6
-              ? 'rank_complete'
-              : 'lesson_complete'
-          );
-        }
-        onLessonCompleted(lesson, stars, gems, totalMistakes);
-      }
-    }, 650);
   };
 
   const handleMoveAttempt = (from: Square, to: Square) => {
@@ -586,7 +613,6 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
     }
     voicePlayer.stop();
 
-    // If this drill uses the visual Pawn Promotion picker, pause on 8th rank so child picks Queen or Rook!
     if (currentDrill.requirePromotionPicker && to[1] === '8') {
       const sim = new Chess(currentFen);
       const movingPiece = sim.get(from);
@@ -626,22 +652,77 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
   const totalMultiSteps =
     currentDrill.goalType === 'multi_step' && currentDrill.steps ? currentDrill.steps.length : 0;
 
-  return (
-    <div
-      data-testid="academy-lesson-screen"
-      className={`${
-        lessonCompleted || bossFailed
-          ? 'min-h-[calc(100dvh-3.5rem)] pb-28 pt-3'
-          : 'h-[calc(100dvh-7.5rem)] overflow-y-auto overflow-x-clip [-webkit-overflow-scrolling:touch] py-1.5 sm:py-2.5'
-      } px-2.5 sm:px-6 ${
-        isBossLesson
-          ? 'bg-gradient-to-b from-amber-50 via-[#FFF8E6] to-amber-100/80'
-          : 'bg-gradient-to-b from-[#ECFDF5] via-[#E6F9EE] to-[#D7F5E5]'
-      } flex flex-col`}
-    >
-      <div className="max-w-3xl w-full mx-auto flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2">
-        {/* Seamless Top Bar: Back, Progress Bar (1/10..10/10 or 1/8..8/8), Boss Hearts, Optional Hint, Restart */}
-        <div className="flex items-center gap-2">
+  // Derive Coach Speech Slot state cleanly (always inside strict h-[84px] container!)
+  const coachDisplay = useMemo((): {
+    title: string | null;
+    text: string;
+    tone: CoachBubbleTone;
+    replayKey: AudioKey | null;
+  } => {
+    if (introDemoActive) {
+      return {
+        title: 'شاهد أولاً',
+        text: lesson.introDemoCaptionAr ?? currentDrill.instructionAr,
+        tone: 'demo',
+        replayKey: introDemoAudioKey ?? currentAudioKey,
+      };
+    }
+    if (drillSolvedFlash) {
+      return {
+        title: solvedWasCheckmate ? 'كش مات رائع!' : 'أحسنت يا أنس!',
+        text: solvedWasCheckmate
+          ? 'ضربة قاضية! اضغط «التالي» للمتابعة.'
+          : 'نقلة ذكية! اضغط «التالي» للمتابعة.',
+        tone: 'success',
+        replayKey: getPraiseAudioKey(drillIdx),
+      };
+    }
+    if (suboptimalMessage) {
+      return {
+        title: null,
+        text: suboptimalMessage,
+        tone: 'warning',
+        replayKey: currentAudioKey,
+      };
+    }
+    if (!hintsDisabled && hintLevel > 0 && currentDrill.hintAr) {
+      return {
+        title: 'تلميح المدرب',
+        text: currentDrill.hintAr,
+        tone: 'hint',
+        replayKey: 'hint_prompt',
+      };
+    }
+    return {
+      title: null,
+      text: currentDrill.instructionAr,
+      tone: 'neutral',
+      replayKey: currentAudioKey,
+    };
+  }, [
+    introDemoActive,
+    lesson.introDemoCaptionAr,
+    currentDrill.instructionAr,
+    currentDrill.hintAr,
+    introDemoAudioKey,
+    currentAudioKey,
+    drillSolvedFlash,
+    solvedWasCheckmate,
+    drillIdx,
+    suboptimalMessage,
+    hintsDisabled,
+    hintLevel,
+  ]);
+
+  // ==================== BOSS FAILED / LESSON COMPLETED VIEWS ====================
+  if (bossFailed || lessonCompleted) {
+    return (
+      <div
+        data-testid="academy-lesson-screen"
+        className="h-[100dvh] overflow-y-auto overflow-x-clip flex flex-col bg-[#262421] text-white"
+      >
+        {/* Top Bar (fixed h-12) */}
+        <header className="h-12 shrink-0 w-full max-w-[480px] mx-auto px-2.5 flex items-center justify-between">
           <button
             type="button"
             onClick={() => {
@@ -649,488 +730,486 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
               onBackToMap();
             }}
             aria-label="العودة للخريطة"
-            className="min-h-[44px] px-3 rounded-2xl bg-white/95 border-2 border-emerald-200 border-b-4 hover:bg-white active:translate-y-0.5 text-emerald-950 font-extrabold text-sm flex items-center gap-1.5 shrink-0 transition-all"
+            className="w-10 h-10 rounded-xl hover:bg-white/10 text-[#C3C1BE] hover:text-white flex items-center justify-center transition-colors"
           >
-            <ArrowRight className="w-4 h-4" />
-            <span className="hidden sm:inline">رجوع</span>
+            <ArrowRight className="w-5 h-5" />
           </button>
+          <span className="text-sm font-extrabold text-white truncate px-2">
+            {lesson.titleAr}
+          </span>
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
+            className="w-10 h-10 rounded-xl hover:bg-white/10 text-[#C3C1BE] hover:text-white flex items-center justify-center transition-colors"
+          >
+            {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+          </button>
+        </header>
 
-          {/* Lesson Title & Drill Progress Bar */}
-          <div className="flex-1 min-w-0 flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-emerald-950 px-1">
-              <span className="truncate flex items-center gap-1">
-                {isBossLesson && <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
-                <span className="truncate">
-                  {isBossLesson
-                    ? lesson.titleAr
-                    : `${rankMeta?.titleAr} · ${lesson.order}. ${lesson.titleAr}`}
-                </span>
-              </span>
-              <span
-                dir="ltr"
-                data-testid="drill-progress-counter"
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-white text-xs font-extrabold tabular-nums shrink-0 ${
-                  isBossLesson ? 'bg-amber-600' : 'bg-emerald-600'
-                }`}
-              >
-                {`${Math.min(drillIdx + 1, totalDrills)}/${totalDrills}`}
-              </span>
-            </div>
-
-            <div
-              role="progressbar"
-              aria-valuenow={progressPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className={`h-3.5 w-full rounded-full bg-white/90 border overflow-hidden p-0.5 ${
-                isBossLesson ? 'border-amber-300' : 'border-emerald-300'
-              }`}
+        <div className="flex-1 flex items-center justify-center p-4">
+          {bossFailed ? (
+            <motion.section
+              data-testid="boss-soft-retry"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="w-full max-w-md rounded-3xl bg-[#302E2B] border border-white/10 shadow-2xl p-6 text-center space-y-5"
             >
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  isBossLesson ? 'bg-amber-500' : 'bg-emerald-500'
-                }`}
-                style={{ width: `${Math.max(8, progressPercent)}%` }}
-              />
-            </div>
-          </div>
+              <div className="w-16 h-16 rounded-2xl bg-rose-500/15 border border-rose-400/30 mx-auto flex items-center justify-center">
+                <Heart className="w-9 h-9 text-rose-400 fill-rose-400/30" />
+              </div>
 
-          {/* Boss Challenge Live 3-Heart Indicator */}
-          {isBossLesson && !lessonCompleted && !bossFailed && (
+              <div className="space-y-1.5">
+                <h2 className="text-2xl font-extrabold text-white">لا بأس يا بطل!</h2>
+                <p className="text-sm font-bold text-[#C3C1BE]">
+                  نفدت القلوب هذه المرة، وكل بطل يصبح أقوى مع كل محاولة — هيا نجرّب تحدي الزعيم من جديد!
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  data-testid="boss-retry-btn"
+                  onClick={handleRestartLesson}
+                  className="w-full min-h-[52px] px-5 rounded-xl bg-[#81B64C] hover:bg-[#91C75C] active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-[#5D8735] flex items-center justify-center gap-2 transition-all"
+                >
+                  <RotateCcw className="w-5 h-5" />
+                  <span>حاول مجدداً</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onBackToMap}
+                  className="w-full min-h-[48px] px-5 rounded-xl bg-[#3D3B38] hover:bg-[#494643] text-white font-extrabold text-sm transition-colors"
+                >
+                  العودة للخريطة
+                </button>
+              </div>
+            </motion.section>
+          ) : (
+            <motion.section
+              data-testid="academy-lesson-complete"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="w-full max-w-md rounded-3xl bg-[#302E2B] border border-white/10 shadow-2xl p-6 text-center space-y-5"
+            >
+              {isBossLesson && (
+                <div
+                  data-testid="boss-trophy-award"
+                  className="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 border-4 border-amber-600 mx-auto flex items-center justify-center shadow-lg"
+                >
+                  <Trophy className="w-11 h-11 text-amber-950" />
+                </div>
+              )}
+
+              <div className="flex items-center justify-center gap-2" aria-label={`${earnedStars} نجوم`}>
+                {[1, 2, 3].map((idx) => (
+                  <motion.div
+                    key={idx}
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    animate={{ scale: idx <= earnedStars ? 1.08 : 0.85, opacity: 1 }}
+                    transition={{ delay: idx * 0.1, type: 'spring', stiffness: 320 }}
+                  >
+                    <Star
+                      className={`w-12 h-12 ${
+                        idx <= earnedStars
+                          ? 'text-amber-400 fill-amber-400 drop-shadow-xs'
+                          : 'text-[#4B4845] fill-[#3D3B38]'
+                      }`}
+                    />
+                  </motion.div>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <h2 className="text-2xl font-extrabold text-white">
+                  {isBossLesson ? `مبارك يا بطل! فتحت كأس ${rankMeta?.titleAr}!` : 'أحسنت يا بطل!'}
+                </h2>
+                <p className="text-sm font-bold text-[#C3C1BE]">
+                  {isBossLesson
+                    ? 'أتممت تحدي الزعيم بنجاح وفتحت الطريق إلى الرتبة التالية!'
+                    : `أكملت «${lesson.titleAr}» بنجاح!`}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {lesson.proceduralMode ? (
+                  <button
+                    type="button"
+                    data-testid="procedural-new-session-btn"
+                    onClick={() => handleNewProceduralSession()}
+                    className="w-full min-h-[52px] px-5 rounded-xl bg-[#81B64C] hover:bg-[#91C75C] active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-[#5D8735] flex items-center justify-center gap-2 transition-all"
+                  >
+                    <RefreshCw className="w-5 h-5" />
+                    <span>جلسة جديدة (5 تدريبات)</span>
+                  </button>
+                ) : (
+                  hasNextLesson && (
+                    <button
+                      type="button"
+                      data-testid="academy-next-lesson-btn"
+                      onClick={() => {
+                        voicePlayer.stop();
+                        onNextLesson();
+                      }}
+                      className="w-full min-h-[52px] px-5 rounded-xl bg-[#81B64C] hover:bg-[#91C75C] active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-[#5D8735] flex items-center justify-center gap-2 transition-all"
+                    >
+                      <span>{isBossLesson ? 'الرتبة التالية' : 'الدرس التالي'}</span>
+                      <ArrowLeft className="w-5 h-5" />
+                    </button>
+                  )
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleRestartLesson}
+                    className="min-h-[48px] px-4 rounded-xl bg-[#3D3B38] hover:bg-[#494643] text-white font-extrabold text-sm transition-colors"
+                  >
+                    إعادة
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      voicePlayer.stop();
+                      onBackToMap();
+                    }}
+                    className="min-h-[48px] px-4 rounded-xl bg-[#3D3B38] hover:bg-[#494643] text-amber-300 font-extrabold text-sm transition-colors"
+                  >
+                    الأكاديمية
+                  </button>
+                </div>
+              </div>
+            </motion.section>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== STRICT ZERO-LAYOUT-SHIFT GAMEPLAY VIEWPORT ====================
+  return (
+    <div
+      data-testid="academy-lesson-screen"
+      className="h-[100dvh] overflow-hidden flex flex-col justify-between bg-[#262421] text-white"
+    >
+      {/* 1. TOP BAR (Strict Fixed h-12) */}
+      <header className="h-12 shrink-0 w-full max-w-[480px] mx-auto px-2.5 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            voicePlayer.stop();
+            onBackToMap();
+          }}
+          aria-label="العودة للخريطة"
+          className="w-10 h-10 rounded-xl hover:bg-white/10 active:scale-95 text-[#C3C1BE] hover:text-white flex items-center justify-center shrink-0 transition-colors"
+        >
+          <ArrowRight className="w-5 h-5" />
+        </button>
+
+        {/* Centered Compact Lesson Title + Counter / Boss Hearts */}
+        <div className="flex-1 min-w-0 flex items-center justify-center gap-2">
+          {isBossLesson ? (
+            <Crown className="w-4 h-4 text-amber-400 shrink-0" />
+          ) : null}
+          <span className="text-sm sm:text-base font-extrabold text-white truncate">
+            {lesson.titleAr}
+          </span>
+
+          {isBossLesson ? (
             <div
               data-testid="boss-hearts"
               data-hearts={hearts}
               aria-label={`القلوب المتبقية ${hearts} من ${maxHearts}`}
-              className={`min-h-[44px] px-2.5 rounded-2xl bg-white/95 border-2 border-rose-200 flex items-center gap-1 shrink-0 transition-transform ${
-                heartLostPulse ? 'scale-95 border-rose-400 bg-rose-50' : ''
+              className={`flex items-center gap-0.5 shrink-0 transition-transform ${
+                heartLostPulse ? 'scale-90' : ''
               }`}
             >
-              {Array.from({ length: maxHearts }).map((_, idx) => {
-                const alive = idx < hearts;
-                return (
-                  <Heart
-                    key={idx}
-                    className={`w-5 h-5 transition-all ${
-                      alive
-                        ? 'text-rose-500 fill-rose-500 drop-shadow-2xs'
-                        : 'text-slate-300 fill-slate-100 scale-90'
-                    }`}
-                  />
-                );
-              })}
+              {Array.from({ length: maxHearts }).map((_, idx) => (
+                <Heart
+                  key={idx}
+                  className={`w-4 h-4 ${
+                    idx < hearts
+                      ? 'text-rose-500 fill-rose-500'
+                      : 'text-[#524F4C] fill-[#3C3A37]'
+                  }`}
+                />
+              ))}
             </div>
-          )}
-
-          {/* Hint Button (hidden when hintsDisabled is true, e.g., Boss Challenge / Checkmate Mastery) */}
-          {!lessonCompleted && !bossFailed && !hintsDisabled && !introDemoActive && (
-            <button
-              type="button"
-              data-testid="academy-hint-btn"
-              onClick={handleManualHint}
-              aria-label="تلميح"
-              className={`min-h-[44px] min-w-[44px] rounded-2xl border-2 border-b-4 flex items-center justify-center shrink-0 transition-all ${
-                hintLevel > 0
-                  ? 'bg-amber-300 border-amber-500 text-amber-950'
-                  : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-700 active:translate-y-0.5'
-              }`}
+          ) : (
+            <span
+              dir="ltr"
+              data-testid="drill-progress-counter"
+              className="text-xs font-extrabold text-[#C3C1BE] tabular-nums shrink-0"
             >
-              <Lightbulb className="w-5 h-5" />
-            </button>
-          )}
-
-          {/* Restart Drill Button */}
-          {!lessonCompleted && !bossFailed && !introDemoActive && (
-            <button
-              type="button"
-              data-testid="academy-restart-btn"
-              onClick={handleRestartCurrentDrill}
-              aria-label="إعادة التدريب"
-              className="min-h-[44px] min-w-[44px] rounded-2xl bg-white/95 hover:bg-white border-2 border-emerald-200 border-b-4 active:translate-y-0.5 text-emerald-900 flex items-center justify-center shrink-0 transition-all"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
+              {`${Math.min(drillIdx + 1, totalDrills)}/${totalDrills}`}
+            </span>
           )}
         </div>
 
-        {/* Rank 6 Star Hunt Piece Selector Bar */}
-        {!lessonCompleted && !bossFailed && !introDemoActive && lesson.proceduralMode === 'star_hunt' && (
+        {/* Right Controls: Optional Star Hunt Piece Switcher + Sound Toggle */}
+        <div className="flex items-center gap-1 shrink-0">
+          {lesson.proceduralMode === 'star_hunt' && (
+            <button
+              type="button"
+              data-testid="procedural-piece-toggle"
+              onClick={() => setShowPiecePickerOverlay((v) => !v)}
+              aria-label="تغيير القطعة"
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center shrink-0 transition-colors"
+            >
+              <span className="w-6 h-6 block">
+                <ChessPieceSvg type={selectedProceduralPiece} color="w" />
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
+            className="w-10 h-10 rounded-xl hover:bg-white/10 active:scale-95 text-[#C3C1BE] hover:text-white flex items-center justify-center shrink-0 transition-colors"
+          >
+            {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+          </button>
+        </div>
+      </header>
+
+      {/* 2. COACH SPEECH SLOT (Strict Fixed h-[84px] shrink-0 — ZERO Layout Shift!) */}
+      <CoachSpeechSlot
+        title={coachDisplay.title}
+        text={coachDisplay.text}
+        tone={coachDisplay.tone}
+        stepBadge={
+          !introDemoActive && totalMultiSteps >= 2
+            ? `خطوة ${stepIndex + 1} من ${totalMultiSteps}`
+            : null
+        }
+        speakButtonTestId={introDemoActive ? 'intro-demo-speak-btn' : 'academy-speak-btn'}
+        onReplayVoice={
+          coachDisplay.replayKey
+            ? () => voicePlayer.play(coachDisplay.replayKey!, true)
+            : undefined
+        }
+      />
+
+      {/* 3. CHESSBOARD ZONE (Full edge-to-edge on mobile, max-w-[480px] aspect-square shrink-0) */}
+      <div className="relative w-full max-w-[min(480px,calc(100dvh-268px))] mx-auto aspect-square shrink-0">
+        <ChessBoard
+          fen={displayedFen}
+          playerColor="w"
+          className="relative select-none w-full h-full aspect-square"
+          interactive={
+            !introDemoActive &&
+            !isBusy &&
+            !drillSolvedFlash &&
+            !lessonCompleted &&
+            !bossFailed &&
+            !pendingPromotion
+          }
+          showCoordinates={showCoordinates}
+          visionHelperEnabled={visionHelperEnabled && showLegalDots}
+          showLegalDots={showLegalDots}
+          lastMove={
+            introDemoActive && introDemoFen && introDemoMove
+              ? { from: introDemoMove.from, to: introDemoMove.to }
+              : lastMove
+          }
+          goalSquares={drillSolvedFlash ? [] : activeGoalSquares}
+          dangerSquares={drillSolvedFlash ? [] : activeDangerSquares}
+          suboptimalSquare={suboptimalSquare}
+          attackArrow={attackArrow}
+          demoArrow={
+            introDemoActive && introDemoMove
+              ? { from: introDemoMove.from, to: introDemoMove.to }
+              : null
+          }
+          squareBadges={squareBadges}
+          blunderAttackerSquares={dangerAttackers}
+          hintFromSquare={
+            !drillSolvedFlash && !hintsDisabled && hintLevel >= 1 ? hintMove?.from ?? null : null
+          }
+          hintToSquare={
+            !drillSolvedFlash && !hintsDisabled && hintLevel >= 2 ? hintMove?.to ?? null : null
+          }
+          shakingSquare={shakingSquare}
+          onPieceSelect={() => soundEngine.playSelect()}
+          onMoveAttempt={handleMoveAttempt}
+        />
+
+        {/* Floating Pawn Promotion Overlay (Zero Layout Shift!) */}
+        {pendingPromotion && (
+          <div
+            data-testid="promotion-picker"
+            className="absolute inset-0 z-40 bg-black/60 flex items-center justify-center p-4"
+          >
+            <div className="w-full max-w-xs rounded-2xl bg-white text-[#262421] p-4 shadow-2xl text-center space-y-3">
+              <p className="text-sm font-black">اختر القطعة الجديدة لترقية البيدق:</p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  data-testid="promo-pick-q"
+                  onClick={() => handleSelectPromotion('q')}
+                  className="min-h-[64px] rounded-xl bg-[#F4F6F8] hover:bg-[#E7F3DC] border-2 border-[#81B64C] border-b-4 flex flex-col items-center justify-center gap-1 font-extrabold text-sm active:translate-y-0.5 transition-all"
+                >
+                  <span className="w-10 h-10 block">
+                    <ChessPieceSvg type="q" color="w" />
+                  </span>
+                  <span>الوزير</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="promo-pick-r"
+                  onClick={() => handleSelectPromotion('r')}
+                  className="min-h-[64px] rounded-xl bg-[#F4F6F8] hover:bg-[#E7F3DC] border-2 border-[#8CA2AD] border-b-4 flex flex-col items-center justify-center gap-1 font-extrabold text-sm active:translate-y-0.5 transition-all"
+                >
+                  <span className="w-10 h-10 block">
+                    <ChessPieceSvg type="r" color="w" />
+                  </span>
+                  <span>القلعة</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Floating Star Hunt Piece Picker Overlay (Zero Layout Shift!) */}
+        {showPiecePickerOverlay && lesson.proceduralMode === 'star_hunt' && (
           <div
             data-testid="procedural-piece-picker"
-            className="rounded-2xl bg-white/95 border-2 border-emerald-200 p-1.5 flex items-center justify-center gap-1.5 flex-wrap shadow-xs"
+            className="absolute inset-0 z-40 bg-black/65 flex items-center justify-center p-4"
           >
-            {PROCEDURAL_PIECE_CHOICES.map(({ piece, labelAr }) => {
-              const active = selectedProceduralPiece === piece;
-              return (
-                <button
-                  key={piece}
-                  type="button"
-                  data-testid={`procedural-piece-${piece}`}
-                  onClick={() => handleNewProceduralSession(piece)}
-                  className={`min-h-[40px] px-2.5 py-1 rounded-xl border-2 font-extrabold text-xs flex items-center gap-1.5 transition-all ${
-                    active
-                      ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
-                      : 'bg-emerald-50/70 hover:bg-emerald-100 border-emerald-200 text-emerald-950'
-                  }`}
-                >
-                  <span className="w-5 h-5 inline-block shrink-0">
-                    <ChessPieceSvg type={piece} color="w" />
-                  </span>
-                  <span>{labelAr}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Interactive Animated Intro Demo Banner (Show-Then-Do before Drill 1, non-blocking!) */}
-        {!lessonCompleted && !bossFailed && introDemoActive && (
-          <motion.div
-            data-testid="lesson-intro-demo"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl bg-white/95 border-2 border-amber-400 px-3.5 py-2.5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-2.5"
-          >
-            <div className="flex items-center gap-2.5 min-w-0 text-right w-full sm:w-auto">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold shrink-0">
-                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>شاهد أولاً</span>
-              </span>
-              <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">
-                {lesson.introDemoCaptionAr ?? currentDrill.instructionAr}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0 flex-wrap">
-              {introDemoAudioKey && (
-                <button
-                  type="button"
-                  data-testid="intro-demo-speak-btn"
-                  onClick={() => voicePlayer.play(introDemoAudioKey, true)}
-                  aria-label="اسمع الشرح مرة أخرى"
-                  className="min-h-[44px] px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-emerald-900 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
-                >
-                  <Volume2 className="w-4 h-4 text-emerald-700" />
-                  <span>اسمع مرة أخرى</span>
-                </button>
-              )}
-              <button
-                type="button"
-                data-testid="intro-demo-replay-btn"
-                onClick={handleReplayIntroDemo}
-                aria-label="إعادة العرض التوضيحي"
-                className="min-h-[44px] min-w-[44px] rounded-xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-amber-800 flex items-center justify-center transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                data-testid="intro-demo-start-btn"
-                onClick={handleStartFromIntroDemo}
-                className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:translate-y-0.5 text-white font-extrabold text-sm border-b-4 border-emerald-800 flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
-              >
-                <Play className="w-4 h-4 fill-white" />
-                <span>فهمت، لنلعب!</span>
-              </button>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Inline Seamless Instruction, Multi-Step Indicator, Visual Promotion Picker & Feedback */}
-        {!lessonCompleted && !bossFailed && !introDemoActive && (
-          <div className="space-y-2">
-            <div
-              className={`rounded-2xl bg-white/95 border-2 px-3.5 py-2.5 shadow-xs flex items-center justify-between gap-2.5 ${
-                isBossLesson ? 'border-amber-400' : 'border-emerald-300'
-              }`}
-            >
-              <button
-                type="button"
-                data-testid="academy-speak-btn"
-                onClick={() => voicePlayer.play(currentAudioKey, true)}
-                aria-label="استمع لتعليمات التدريب"
-                className="min-h-[44px] min-w-[44px] rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 transition-colors"
-              >
-                <Volume2 className="w-5 h-5" />
-              </button>
-
-              <div className="flex-1 text-right min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
-                    {currentDrill.instructionAr}
-                  </p>
-                  {totalMultiSteps >= 2 && (
-                    <span
-                      data-testid="multi-step-counter"
-                      className="inline-flex items-center px-2 py-0.5 rounded-lg bg-teal-100 border border-teal-300 text-teal-950 text-[11px] font-extrabold shrink-0"
+            <div className="w-full max-w-xs rounded-2xl bg-[#302E2B] border border-white/15 p-4 text-center space-y-3 shadow-2xl">
+              <p className="text-sm font-extrabold text-white">اختر قطعة التدريب:</p>
+              <div className="grid grid-cols-3 gap-2">
+                {PROCEDURAL_PIECE_CHOICES.map(({ piece, labelAr }) => {
+                  const active = selectedProceduralPiece === piece;
+                  return (
+                    <button
+                      key={piece}
+                      type="button"
+                      data-testid={`procedural-piece-${piece}`}
+                      onClick={() => handleNewProceduralSession(piece)}
+                      className={`p-2 rounded-xl border-2 flex flex-col items-center gap-1 font-extrabold text-xs transition-all ${
+                        active
+                          ? 'bg-[#81B64C] border-[#9CD168] text-white'
+                          : 'bg-[#3D3B38] border-transparent text-[#E5E5E5] hover:bg-[#494643]'
+                      }`}
                     >
-                      خطوة {stepIndex + 1} من {totalMultiSteps}
-                    </span>
-                  )}
-                </div>
-                {!hintsDisabled && hintLevel > 0 && currentDrill.hintAr && (
-                  <p className="text-xs sm:text-sm font-bold text-amber-800 mt-1">
-                    {currentDrill.hintAr}
-                  </p>
-                )}
+                      <span className="w-8 h-8 block">
+                        <ChessPieceSvg type={piece} color="w" />
+                      </span>
+                      <span>{labelAr}</span>
+                    </button>
+                  );
+                })}
               </div>
-
-              {lesson.proceduralMode && (
-                <button
-                  type="button"
-                  data-testid="procedural-shuffle-btn"
-                  onClick={() => handleNewProceduralSession()}
-                  aria-label="جلسة جديدة عشوائية"
-                  className="min-h-[40px] px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 font-extrabold text-xs flex items-center gap-1 shrink-0 transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">جديد</span>
-                </button>
-              )}
-            </div>
-
-            {/* Clean Inline Pawn Promotion Visual Picker (Queen / Rook — No Modal!) */}
-            {pendingPromotion && (
-              <div
-                data-testid="promotion-picker"
-                className="rounded-2xl bg-amber-50 border-2 border-amber-400 px-4 py-3 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3"
-              >
-                <p className="text-sm sm:text-base font-extrabold text-amber-950">
-                  اختر القطعة الجديدة لترقية البيدق:
-                </p>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    data-testid="promo-pick-q"
-                    onClick={() => handleSelectPromotion('q')}
-                    className="min-h-[52px] px-4 py-1.5 rounded-2xl bg-white hover:bg-emerald-50 border-2 border-emerald-400 border-b-4 active:translate-y-0.5 flex items-center gap-2 font-extrabold text-slate-900 transition-all"
-                  >
-                    <span className="w-9 h-9 inline-block">
-                      <ChessPieceSvg type="q" color="w" />
-                    </span>
-                    <span>الوزير</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="promo-pick-r"
-                    onClick={() => handleSelectPromotion('r')}
-                    className="min-h-[52px] px-4 py-1.5 rounded-2xl bg-white hover:bg-sky-50 border-2 border-sky-400 border-b-4 active:translate-y-0.5 flex items-center gap-2 font-extrabold text-slate-900 transition-all"
-                  >
-                    <span className="w-9 h-9 inline-block">
-                      <ChessPieceSvg type="r" color="w" />
-                    </span>
-                    <span>القلعة</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Suboptimal Legal Move Feedback Banner */}
-            {suboptimalMessage && (
-              <div
-                role="status"
-                data-testid="suboptimal-feedback-banner"
-                className="rounded-2xl bg-amber-100 border-2 border-amber-500 px-3.5 py-2 flex items-center gap-2 text-amber-950 shadow-xs"
-              >
-                <Sparkles className="w-4 h-4 text-amber-700 shrink-0" />
-                <p className="text-xs sm:text-sm font-extrabold leading-snug">{suboptimalMessage}</p>
-              </div>
-            )}
-
-            {/* Calm inline solved checkmark between drills */}
-            {drillSolvedFlash && (
-              <motion.div
-                role="status"
-                data-testid="drill-solved-banner"
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="rounded-2xl bg-emerald-600 text-white px-4 py-2 flex items-center justify-center gap-2 font-extrabold text-sm shadow-xs"
-              >
-                <CheckCircle2 className="w-5 h-5 text-amber-300" />
-                <span>أحسنت! نقلة رائعة!</span>
-              </motion.div>
-            )}
-          </div>
-        )}
-
-        {/* Warm Soft-Retry Card if Boss Hearts reach 0 (Never punishing!) */}
-        {bossFailed ? (
-          <motion.section
-            data-testid="boss-soft-retry"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-3xl bg-white/95 border-2 border-amber-400 shadow-md p-6 sm:p-8 text-center space-y-5 my-2"
-          >
-            <div className="w-16 h-16 rounded-2xl bg-rose-50 border-2 border-rose-200 mx-auto flex items-center justify-center">
-              <Heart className="w-9 h-9 text-rose-400 fill-rose-200" />
-            </div>
-
-            <div className="space-y-1.5">
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                لا بأس يا بطل!
-              </h2>
-              <p className="text-sm sm:text-base font-bold text-slate-600 max-w-md mx-auto">
-                نفدت القلوب هذه المرة، وكل بطل يصبح أقوى مع كل محاولة — هيا نجرّب تحدي الزعيم من جديد!
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 max-w-md mx-auto">
               <button
                 type="button"
-                data-testid="boss-retry-btn"
-                onClick={handleRestartLesson}
-                className="flex-1 min-h-[52px] px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-emerald-800 flex items-center justify-center gap-2 transition-all"
+                onClick={() => setShowPiecePickerOverlay(false)}
+                className="w-full py-2 rounded-xl bg-[#3D3B38] text-xs font-bold text-[#C3C1BE]"
               >
-                <RotateCcw className="w-5 h-5" />
-                <span>حاول مجدداً</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onBackToMap}
-                className="min-h-[52px] px-5 rounded-2xl bg-amber-100 hover:bg-amber-200 border-b-4 border-amber-300 active:translate-y-0.5 text-amber-950 font-extrabold text-sm transition-all"
-              >
-                العودة للخريطة
+                إغلاق
               </button>
             </div>
-          </motion.section>
-        ) : lessonCompleted ? (
-          /* Inline Seamless Lesson or Boss Rank Trophy Completion Card */
-          <motion.section
-            data-testid="academy-lesson-complete"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`rounded-3xl bg-white/95 border-2 shadow-md p-6 sm:p-8 text-center space-y-5 my-2 ${
-              isBossLesson ? 'border-amber-400' : 'border-emerald-400'
-            }`}
-          >
-            {isBossLesson && (
-              <div
-                data-testid="boss-trophy-award"
-                className="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 border-4 border-amber-600 mx-auto flex items-center justify-center shadow-md"
-              >
-                <Trophy className="w-11 h-11 text-amber-950" />
-              </div>
-            )}
-
-            <div className="flex items-center justify-center gap-2" aria-label={`${earnedStars} نجوم`}>
-              {[1, 2, 3].map((idx) => (
-                <motion.div
-                  key={idx}
-                  initial={{ scale: 0.5, opacity: 0 }}
-                  animate={{ scale: idx <= earnedStars ? 1.08 : 0.85, opacity: 1 }}
-                  transition={{ delay: idx * 0.1, type: 'spring', stiffness: 320 }}
-                >
-                  <Star
-                    className={`w-12 h-12 ${
-                      idx <= earnedStars
-                        ? 'text-amber-400 fill-amber-400 drop-shadow-xs'
-                        : 'text-slate-200 fill-slate-100'
-                    }`}
-                  />
-                </motion.div>
-              ))}
-            </div>
-
-            <div className="space-y-1">
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-emerald-950">
-                {isBossLesson ? `مبارك يا بطل! فتحت كأس ${rankMeta?.titleAr}!` : 'أحسنت يا بطل!'}
-              </h2>
-              <p className="text-sm sm:text-base font-bold text-emerald-800">
-                {isBossLesson
-                  ? 'أتممت تحدي الزعيم بنجاح وفتحت الطريق إلى الرتبة التالية!'
-                  : `أكملت «${lesson.titleAr}» بنجاح!`}
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 max-w-md mx-auto">
-              {lesson.proceduralMode ? (
-                <button
-                  type="button"
-                  data-testid="procedural-new-session-btn"
-                  onClick={() => handleNewProceduralSession()}
-                  className="flex-1 min-h-[52px] px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-emerald-800 flex items-center justify-center gap-2 transition-all"
-                >
-                  <RefreshCw className="w-5 h-5" />
-                  <span>جلسة جديدة (5 تدريبات)</span>
-                </button>
-              ) : (
-                hasNextLesson && (
-                  <button
-                    type="button"
-                    data-testid="academy-next-lesson-btn"
-                    onClick={() => {
-                      voicePlayer.stop();
-                      onNextLesson();
-                    }}
-                    className="flex-1 min-h-[52px] px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:translate-y-0.5 text-white font-extrabold text-base border-b-4 border-emerald-800 flex items-center justify-center gap-2 transition-all"
-                  >
-                    <span>{isBossLesson ? 'الرتبة التالية' : 'الدرس التالي'}</span>
-                    <ArrowLeft className="w-5 h-5" />
-                  </button>
-                )
-              )}
-
-              <button
-                type="button"
-                onClick={handleRestartLesson}
-                className="min-h-[52px] px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 border-b-4 border-slate-300 active:translate-y-0.5 text-slate-800 font-extrabold text-sm transition-all"
-              >
-                إعادة
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  voicePlayer.stop();
-                  onBackToMap();
-                }}
-                className="min-h-[52px] px-5 rounded-2xl bg-amber-100 hover:bg-amber-200 border-b-4 border-amber-300 active:translate-y-0.5 text-amber-950 font-extrabold text-sm transition-all"
-              >
-                الأكاديمية
-              </button>
-            </div>
-          </motion.section>
-        ) : (
-          /* Full-width 8x8 Interactive Chessboard centered inside remaining 100dvh space */
-          <div className="flex-1 min-h-0 flex items-center justify-center">
-            <ChessBoard
-              fen={displayedFen}
-              playerColor="w"
-              interactive={
-                !introDemoActive &&
-                !isBusy &&
-                !drillSolvedFlash &&
-                !lessonCompleted &&
-                !bossFailed &&
-                !pendingPromotion
-              }
-              showCoordinates={showCoordinates}
-              visionHelperEnabled={visionHelperEnabled && showLegalDots}
-              showLegalDots={showLegalDots}
-              lastMove={
-                introDemoActive && introDemoFen && introDemoMove
-                  ? { from: introDemoMove.from, to: introDemoMove.to }
-                  : lastMove
-              }
-              goalSquares={activeGoalSquares}
-              dangerSquares={activeDangerSquares}
-              suboptimalSquare={suboptimalSquare}
-              attackArrow={attackArrow}
-              demoArrow={
-                introDemoActive && introDemoMove
-                  ? { from: introDemoMove.from, to: introDemoMove.to }
-                  : null
-              }
-              blunderAttackerSquares={dangerAttackers}
-              hintFromSquare={!hintsDisabled && hintLevel >= 1 ? hintMove?.from ?? null : null}
-              hintToSquare={!hintsDisabled && hintLevel >= 2 ? hintMove?.to ?? null : null}
-              shakingSquare={shakingSquare}
-              onPieceSelect={() => soundEngine.playSelect()}
-              onMoveAttempt={handleMoveAttempt}
-            />
           </div>
         )}
       </div>
+
+      {/* 4. BOTTOM ACTION DOCK (Strict Fixed h-[124px] shrink-0) */}
+      <footer className="h-[124px] shrink-0 w-full max-w-[480px] mx-auto px-3 pt-2 pb-3 flex flex-col justify-between bg-[#262421]">
+        {/* Top Progress Strip */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-extrabold tabular-nums">
+            <div className="flex items-center gap-2">
+              <span className="text-white">
+                {isBossLesson ? 'تحدي الزعيم' : rankMeta?.titleAr}
+              </span>
+              {drillSolvedFlash && (
+                <span className="text-[#81B64C] font-black">+1</span>
+              )}
+            </div>
+            <span
+              dir="ltr"
+              data-testid={isBossLesson ? 'drill-progress-counter' : undefined}
+              className="text-[#C3C1BE]"
+            >
+              {`${Math.min(drillIdx + (drillSolvedFlash ? 1 : 0), totalDrills)} / ${totalDrills}`}
+            </span>
+          </div>
+
+          <div
+            role="progressbar"
+            aria-valuenow={progressPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2.5 w-full rounded-full bg-[#3C3A37] overflow-hidden"
+          >
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                isBossLesson ? 'bg-amber-400' : 'bg-[#81B64C]'
+              }`}
+              style={{ width: `${Math.max(8, progressPercent)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Bottom Action Row: إعادة | تلميح | [Large Green التالي / فهمت، لنلعب!] */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid={introDemoActive ? 'intro-demo-replay-btn' : 'academy-restart-btn'}
+            onClick={handleRestartCurrentDrill}
+            aria-label="إعادة"
+            className="w-[66px] h-[54px] rounded-xl text-[#BABABA] hover:text-white hover:bg-white/10 active:scale-95 flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all"
+          >
+            <RotateCcw className="w-5 h-5" />
+            <span className="text-[11px] font-bold leading-none">إعادة</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="academy-hint-btn"
+            disabled={hintsDisabled || introDemoActive || drillSolvedFlash}
+            onClick={handleManualHint}
+            aria-label="تلميح"
+            className={`w-[66px] h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all ${
+              hintsDisabled || introDemoActive || drillSolvedFlash
+                ? 'text-[#5C5A57] cursor-not-allowed'
+                : hintLevel > 0
+                ? 'text-amber-300 bg-amber-400/15'
+                : 'text-[#BABABA] hover:text-white hover:bg-white/10 active:scale-95'
+            }`}
+          >
+            <Lightbulb className="w-5 h-5" />
+            <span className="text-[11px] font-bold leading-none">تلميح</span>
+          </button>
+
+          {introDemoActive ? (
+            <button
+              type="button"
+              data-testid="intro-demo-start-btn"
+              onClick={handleStartFromIntroDemo}
+              className="flex-1 h-[54px] rounded-xl bg-[#81B64C] hover:bg-[#91C75C] active:translate-y-0.5 text-white font-extrabold text-base sm:text-lg border-b-4 border-[#5D8735] flex items-center justify-center gap-2 transition-all shadow-[0_4px_14px_rgba(129,182,76,0.3)]"
+            >
+              <Play className="w-5 h-5 fill-white" />
+              <span>فهمت، لنلعب!</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="dock-next-btn"
+              disabled={!drillSolvedFlash}
+              onClick={handleAdvanceAfterSolved}
+              className={`flex-1 h-[54px] rounded-xl font-extrabold text-base sm:text-lg border-b-4 flex items-center justify-center gap-2 transition-all ${
+                drillSolvedFlash
+                  ? 'bg-[#81B64C] hover:bg-[#91C75C] active:translate-y-0.5 text-white border-[#5D8735] shadow-[0_4px_14px_rgba(129,182,76,0.35)]'
+                  : 'bg-[#3D3B38] text-[#7D7B78] border-[#2F2D2B] cursor-not-allowed'
+              }`}
+            >
+              <span>التالي</span>
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+      </footer>
     </div>
   );
 };

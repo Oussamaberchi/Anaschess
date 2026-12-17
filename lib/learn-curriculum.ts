@@ -431,7 +431,7 @@ export const LEARN_STAGES: LearnStage[] = [
     chapterOrder: 3,
     stageNumber: 3,
     gridSize: 6,
-    titleAr: 'جولة الملكة السريعة',
+    titleAr: 'جولة الوزير السريعة',
     instructionAr: 'اجمع النجوم الثلاث عبر زوايا الرقعة في 3 نقلات!',
     hintAr: 'اذهب إلى الزاوية السفلى اليمنى، ثم قطرياً إلى الزاوية العليا اليسرى، ثم يميناً.',
     startPos: { row: 5, col: 0 },
