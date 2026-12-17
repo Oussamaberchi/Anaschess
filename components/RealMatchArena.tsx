@@ -343,7 +343,7 @@ export const RealMatchArena: React.FC<RealMatchArenaProps> = ({
   // ==================== SETUP SCREEN ====================
   if (phase === 'setup') {
     return (
-      <div className="min-h-[calc(100dvh-7.5rem)] pb-24 pt-4 px-3 sm:px-6 bg-gradient-to-b from-emerald-50 to-sky-50/40">
+      <div className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-4 px-3 sm:px-6 bg-gradient-to-b from-emerald-50 to-sky-50/40">
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="rounded-3xl bg-white border-2 border-emerald-200 p-5 shadow-xs">
             <div className="flex items-center gap-3 mb-2">
@@ -443,7 +443,7 @@ export const RealMatchArena: React.FC<RealMatchArenaProps> = ({
 
   // ==================== ACTIVE MATCH SCREEN ====================
   return (
-    <div className="min-h-[calc(100dvh-7.5rem)] pb-20 pt-2 sm:pt-3 px-3 sm:px-6 bg-gradient-to-b from-emerald-50 to-slate-50">
+    <div className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-2 sm:pt-3 px-3 sm:px-6 bg-gradient-to-b from-emerald-50 to-slate-50">
       <div className="max-w-4xl mx-auto flex flex-col gap-2">
         {/* Opponent Info Strip */}
         <div className="rounded-2xl bg-white border border-slate-200 px-3 py-2 flex items-center justify-between gap-2 shadow-xs">

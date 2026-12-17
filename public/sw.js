@@ -1,5 +1,5 @@
 // Lightweight Offline Service Worker for "شطرنج أنس"
-const CACHE_VERSION = 'anas-chess-v1';
+const CACHE_VERSION = 'anas-chess-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const AUDIO_CACHE = `${CACHE_VERSION}-audio`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;

@@ -310,7 +310,7 @@ export const ChessAdventureApp: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col">
+    <div className="min-h-[100dvh] w-full flex flex-col overflow-x-clip">
       <TopHud
         totalStars={totalStars}
         maxStars={216}
@@ -319,7 +319,7 @@ export const ChessAdventureApp: React.FC = () => {
         onToggleSound={handleToggleSound}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 w-full overflow-y-auto [-webkit-overflow-scrolling:touch]">
         {activeTab === 'learn' && activeAcademyLesson && (
           <AcademyLessonScreen
             key={activeAcademyLesson.id}

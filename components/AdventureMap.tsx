@@ -58,7 +58,7 @@ export const AdventureMap: React.FC<AdventureMapProps> = ({
 
   return (
     <div
-      className="min-h-[calc(100dvh-7.5rem)] pb-24 pt-4 px-3 sm:px-6"
+      className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-4 px-3 sm:px-6"
       style={{
         backgroundColor: '#DCFCE7',
         backgroundImage:

@@ -142,7 +142,7 @@ export const QuickDrillArena: React.FC<QuickDrillArenaProps> = ({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-7.5rem)] pb-20 pt-3 px-3 sm:px-6 bg-gradient-to-b from-amber-50 to-emerald-50">
+    <div className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-3 px-3 sm:px-6 bg-gradient-to-b from-amber-50 to-emerald-50">
       <div className="max-w-4xl mx-auto space-y-3">
         {/* Drill Header */}
         <div className="rounded-2xl bg-white border-2 border-amber-300 px-4 py-3 flex items-center justify-between gap-3 shadow-xs">

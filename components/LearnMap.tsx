@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { motion } from 'motion/react';
 import {
   Award,
   Castle,
@@ -283,7 +282,7 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                 </div>
 
                 {/* Lush Winding Stepping-Stone Meadow Path (6 numbered lesson nodes) */}
-                <div className="relative mx-2 sm:mx-6 -mt-3 pt-10 pb-8 px-4 rounded-b-3xl bg-gradient-to-b from-emerald-100/75 via-emerald-50/75 to-white/90 border-x-2 border-b-2 border-emerald-200/90 flex flex-col items-center gap-7 overflow-hidden">
+                <div className="relative mx-2 sm:mx-6 -mt-3 pt-10 pb-8 px-4 rounded-b-3xl bg-gradient-to-b from-emerald-100/75 via-emerald-50/75 to-white/90 border-x-2 border-b-2 border-emerald-200/90 flex flex-col items-center gap-7 overflow-x-clip">
                   {/* Winding Checkered Meadow Trail Line */}
                   <div
                     aria-hidden="true"
@@ -313,12 +312,8 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                     const offsetClass = WINDING_OFFSETS[idx % WINDING_OFFSETS.length];
 
                     return (
-                      <motion.div
+                      <div
                         key={lesson.id}
-                        initial={{ opacity: 0, y: 8 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true, amount: 0.25 }}
-                        transition={{ duration: 0.2 }}
                         className={`relative z-10 flex flex-col items-center ${offsetClass}`}
                       >
                         <div className="relative">
@@ -404,7 +399,7 @@ export const LearnMap: React.FC<LearnMapProps> = ({
                               : `${lesson.drills.length} تدريبات`}
                           </div>
                         </div>
-                      </motion.div>
+                      </div>
                     );
                   })}
                 </div>

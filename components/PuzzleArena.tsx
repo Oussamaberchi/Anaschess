@@ -298,7 +298,7 @@ export const PuzzleArena: React.FC<PuzzleArenaProps> = ({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-7.5rem)] pb-20 pt-2 sm:pt-3 px-3 sm:px-6 bg-gradient-to-b from-emerald-50 to-amber-50/40">
+    <div className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-2 sm:pt-3 px-3 sm:px-6 bg-gradient-to-b from-emerald-50 to-amber-50/40">
       <div className="max-w-4xl mx-auto flex flex-col gap-2.5 sm:gap-3">
         {/* Compact Top Action Bar */}
         <div className="flex items-center justify-between gap-2">

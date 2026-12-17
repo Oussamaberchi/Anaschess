@@ -55,7 +55,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   // ==================== PARENT GATE ====================
   if (!unlocked) {
     return (
-      <div className="min-h-[calc(100dvh-7.5rem)] pb-24 pt-10 px-4 bg-[#ECFDF5] flex items-start justify-center">
+      <div className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-10 px-4 bg-[#ECFDF5] flex items-start justify-center">
         <div className="w-full max-w-md rounded-3xl bg-white border-2 border-emerald-200 p-6 shadow-sm text-center space-y-5">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
             <Lock className="w-7 h-7" />
@@ -159,7 +159,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   ];
 
   return (
-    <div className="min-h-[calc(100dvh-7.5rem)] pb-24 pt-6 px-4 bg-[#ECFDF5]">
+    <div className="min-h-[calc(100dvh-3.5rem)] pb-28 pt-6 px-4 bg-[#ECFDF5]">
       <div className="max-w-xl mx-auto space-y-4">
         {/* Header */}
         <div className="flex items-center gap-3 bg-white rounded-2xl border-2 border-emerald-200 p-4 shadow-xs">

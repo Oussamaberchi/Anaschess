@@ -7,10 +7,17 @@
 }
 
 @layer base {
-  html,
+  html {
+    height: auto;
+    overflow-x: clip;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
   body {
+    height: auto;
     min-height: 100dvh;
-    overflow-x: hidden;
+    overflow-x: clip;
     overscroll-behavior-y: contain;
     user-select: none;
     -webkit-user-select: none;

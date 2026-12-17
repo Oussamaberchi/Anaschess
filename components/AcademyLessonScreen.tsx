@@ -422,8 +422,8 @@ export const AcademyLessonScreen: React.FC<AcademyLessonScreenProps> = ({
       data-testid="academy-lesson-screen"
       className={`${
         lessonCompleted
-          ? 'min-h-[calc(100dvh-7.5rem)] pb-20 pt-3'
-          : 'h-[calc(100dvh-7.5rem)] overflow-hidden py-1.5 sm:py-2.5'
+          ? 'min-h-[calc(100dvh-3.5rem)] pb-28 pt-3'
+          : 'h-[calc(100dvh-7.5rem)] overflow-y-auto overflow-x-clip [-webkit-overflow-scrolling:touch] py-1.5 sm:py-2.5'
       } px-2.5 sm:px-6 bg-gradient-to-b from-[#ECFDF5] via-[#E6F9EE] to-[#D7F5E5] flex flex-col`}
     >
       <div className="max-w-3xl w-full mx-auto flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2">
